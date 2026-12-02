@@ -11,6 +11,7 @@ class HomepageSlide extends Model
 
     protected $fillable = [
         'imagen',
+        'imagen_mobile',
         'imagen_alt',
         'orden',
         'is_active',
@@ -34,5 +35,13 @@ class HomepageSlide extends Model
     public function imagenUrl(): ?string
     {
         return $this->resolveMediaUrl($this->imagen);
+    }
+
+    /**
+     * Versión para celulares; null si no se cargó (se usa la de escritorio).
+     */
+    public function imagenMobileUrl(): ?string
+    {
+        return $this->imagen_mobile ? $this->resolveMediaUrl($this->imagen_mobile) : null;
     }
 }

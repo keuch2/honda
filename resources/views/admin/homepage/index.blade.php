@@ -37,7 +37,13 @@
                             @forelse($slides as $slide)
                                 <tr class="hover:bg-gray-50">
                                     <td class="px-6 py-4">
-                                        <img src="{{ $slide->imagenUrl() }}" alt="{{ $slide->imagen_alt ?? 'Slide #' . $slide->id }}" class="h-20 w-auto rounded border object-contain">
+                                        <div class="flex items-end gap-2">
+                                            <img src="{{ $slide->imagenUrl() }}" alt="{{ $slide->imagen_alt ?? 'Slide #' . $slide->id }}" class="h-20 w-auto rounded border object-contain">
+                                            @if($slide->imagenMobileUrl())
+                                                <img src="{{ $slide->imagenMobileUrl() }}" alt="Versión mobile" title="Versión mobile" class="h-20 w-auto rounded border object-contain">
+                                            @endif
+                                        </div>
+                                        <p class="mt-1 text-xs text-gray-400">{{ $slide->imagenMobileUrl() ? 'Escritorio + mobile' : 'Solo escritorio' }}</p>
                                     </td>
                                     <td class="px-6 py-4 text-sm text-gray-500">{{ $slide->imagen_alt }}</td>
                                     <td class="px-6 py-4 text-sm text-gray-500">{{ $slide->orden }}</td>

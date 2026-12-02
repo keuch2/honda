@@ -263,6 +263,13 @@ body {
     object-position: center;
 }
 
+.hero-slide picture {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+
 /* Botones de navegación */
 .hero-carousel-btn {
     position: absolute;
@@ -3552,5 +3559,49 @@ html {
         height: 300px !important;
         order: -1;
         margin-bottom: 20px;
+    }
+}
+
+/* ========================================
+   HERO CAROUSEL - versión mobile
+   (al final para ganar a las reglas responsive anteriores)
+   ======================================== */
+/*
+ * Mobile: los slides se apilan en una misma celda de grid para que el
+ * carrusel tome el alto del slide más alto. Los que tienen imagen mobile
+ * se muestran a ancho completo con su alto proporcional (sin recortes);
+ * los que no, siguen como antes (400px con object-fit: cover).
+ */
+@media (max-width: 768px) {
+    .hero-carousel,
+    .hero-carousel-container,
+    .hero-carousel-track {
+        height: auto;
+    }
+
+    .hero-carousel-track {
+        display: grid;
+    }
+
+    .hero-slide {
+        position: relative;
+        grid-area: 1 / 1;
+        height: auto;
+        min-height: 400px;
+    }
+
+    .hero-slide img {
+        position: absolute;
+        inset: 0;
+    }
+
+    .hero-slide.has-mobile {
+        min-height: 0;
+    }
+
+    .hero-slide.has-mobile img {
+        position: static;
+        display: block;
+        height: auto;
     }
 }

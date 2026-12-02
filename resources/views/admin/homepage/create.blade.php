@@ -13,11 +13,19 @@
                     @csrf
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Imagen *</label>
+                        <label class="block text-sm font-medium text-gray-700">Imagen escritorio *</label>
                         <input type="file" name="imagen" accept="image/*" required
                                class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100 @error('imagen') border-red-500 @enderror">
                         <p class="mt-1 text-xs text-gray-500">JPG, PNG, WEBP. Máximo 5MB. Recomendado: 1920px de ancho o más.</p>
                         @error('imagen')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Imagen mobile</label>
+                        <input type="file" name="imagen_mobile" accept="image/*"
+                               class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100 @error('imagen_mobile') border-red-500 @enderror">
+                        <p class="mt-1 text-xs text-gray-500">Opcional. Se muestra en celulares (hasta 768px de ancho) a ancho completo y con su alto proporcional, sin recortes. Recomendado: 1080px de ancho, formato vertical. Si no se carga, se usa la imagen de escritorio. JPG, PNG, WEBP. Máximo 5MB.</p>
+                        @error('imagen_mobile')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                     </div>
 
                     <div>

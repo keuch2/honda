@@ -22,7 +22,7 @@
                     @method('PUT')
 
                     <div>
-                        <label class="block text-sm font-medium text-gray-700">Imagen actual</label>
+                        <label class="block text-sm font-medium text-gray-700">Imagen escritorio actual</label>
                         <div class="mt-2 mb-3">
                             <img src="{{ $slide->imagenUrl() }}" alt="{{ $slide->imagen_alt ?? 'Slide actual' }}" class="h-40 w-auto rounded border object-contain">
                         </div>
@@ -31,6 +31,27 @@
                                class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100 @error('imagen') border-red-500 @enderror">
                         <p class="mt-1 text-xs text-gray-500">Dejá en blanco para mantener la imagen actual. JPG, PNG, WEBP. Máximo 5MB.</p>
                         @error('imagen')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Imagen mobile</label>
+                        @if($slide->imagenMobileUrl())
+                            <div class="mt-2 mb-3">
+                                <img src="{{ $slide->imagenMobileUrl() }}" alt="Versión mobile" class="h-40 w-auto rounded border object-contain">
+                            </div>
+                            <label class="mb-3 flex items-center">
+                                <input type="checkbox" name="quitar_imagen_mobile" value="1"
+                                       class="rounded border-gray-300 text-red-600 shadow-sm focus:border-red-500 focus:ring-red-500">
+                                <span class="ml-2 text-sm text-gray-700">Quitar imagen mobile (usar la de escritorio)</span>
+                            </label>
+                            <label class="block text-sm font-medium text-gray-700">Reemplazar imagen mobile</label>
+                        @else
+                            <p class="mt-1 mb-2 text-xs text-gray-500">Sin imagen mobile: en celulares se muestra la de escritorio.</p>
+                        @endif
+                        <input type="file" name="imagen_mobile" accept="image/*"
+                               class="mt-1 block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded file:border-0 file:text-sm file:font-semibold file:bg-red-50 file:text-red-700 hover:file:bg-red-100 @error('imagen_mobile') border-red-500 @enderror">
+                        <p class="mt-1 text-xs text-gray-500">Opcional. Se muestra en celulares (hasta 768px de ancho) a ancho completo y con su alto proporcional, sin recortes. Recomendado: 1080px de ancho, formato vertical. Si no se carga, se usa la imagen de escritorio. JPG, PNG, WEBP. Máximo 5MB.</p>
+                        @error('imagen_mobile')<p class="mt-1 text-sm text-red-600">{{ $message }}</p>@enderror
                     </div>
 
                     <div>

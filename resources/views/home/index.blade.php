@@ -8,8 +8,15 @@
         <div class="hero-carousel-container">
             <div class="hero-carousel-track">
                 @foreach($heroSlides as $index => $slide)
-                    <div class="hero-slide {{ $index === 0 ? 'active' : '' }}">
-                        <img src="{{ $slide->imagenUrl() }}" alt="{{ $slide->imagen_alt ?? 'Honda Portada' }}">
+                    <div class="hero-slide {{ $index === 0 ? 'active' : '' }} {{ $slide->imagenMobileUrl() ? 'has-mobile' : '' }}">
+                        @if($slide->imagenMobileUrl())
+                            <picture>
+                                <source media="(max-width: 768px)" srcset="{{ $slide->imagenMobileUrl() }}">
+                                <img src="{{ $slide->imagenUrl() }}" alt="{{ $slide->imagen_alt ?? 'Honda Portada' }}">
+                            </picture>
+                        @else
+                            <img src="{{ $slide->imagenUrl() }}" alt="{{ $slide->imagen_alt ?? 'Honda Portada' }}">
+                        @endif
                     </div>
                 @endforeach
             </div>
