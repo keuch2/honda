@@ -62,9 +62,15 @@ This is a Honda dealership website for Paraguay, built as a standard Laravel 12 
 | `PlanifyLog` | Log of leads pushed to the Planify CRM |
 | `Pagina` | Editable texts/images of institutional pages (Vicar, Contacto). Fields and defaults are declared in `Pagina::definiciones()`; only edited values are stored in the `contenido` JSON. Admin at `/admin/paginas`; views read via `$pagina->valor()/imagenUrl()/parrafos()/lineas()`. To make another page editable, add its definition and pass `Pagina::para($slug)` from its route. |
 
-### Lead Flow
+### Form Submissions
 
-Form submissions are handled in `ModeloPageController` (landing / test-drive / cotizar) and `UsadoContactController` (used-car inquiries). Each stores a `Lead` (or `UsadoInquiry`), emails recipients configured in `SiteSetting` / `config/usados.php`, and — for model forms — calls `App\Services\PlanifyService::sendLead()`, which maps form fields to the Planify CRM API (mapping, URL and per-form enable flags come from `SiteSetting`) and records a `PlanifyLog`.
+Every public form must log to `mensajes_formulario` (`MensajeFormulario`, admin at `/admin/mensajes`) via `App\Services\FormularioRecorder`: `registrar($formulario, $request, [...])` stores all submitted fields in `datos` (forms are configurable, so don't rely on fixed columns), and `notificar($mensaje, $destino, fn ($destino) => Mail::...)` sends the notification and records `email_enviado` (true / false + `email_error` / null = no recipient). Neither throws.
+
+- `ContactoController` — Contacto page; emails `SiteSetting email_contacto`.
+- `ModeloPageController` — landing / test-drive / cotizar; also creates a `Lead` and calls `PlanifyService::sendLead()` (Planify CRM; mapping, URL and per-form flags in `SiteSetting`, results in `PlanifyLog`).
+- `UsadoContactController` — used-car inquiries; also creates `UsadoInquiry`; emails `config/usados.php` recipients.
+
+When adding a new form, call the recorder and add its key to `MensajeFormulario::FORMULARIOS`.
 
 ### Media URLs
 

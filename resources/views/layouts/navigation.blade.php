@@ -1,3 +1,10 @@
+@php
+    try {
+        $mensajesSinLeer = \App\Models\MensajeFormulario::whereNull('leido_at')->count();
+    } catch (\Throwable $e) {
+        $mensajesSinLeer = 0;
+    }
+@endphp
 <nav x-data="{ open: false }" class="bg-white border-b border-gray-100">
     <!-- Primary Navigation Menu -->
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -46,6 +53,14 @@
                             <x-dropdown-link :href="url('admin/planify-logs')" :active="request()->is('admin/planify-logs*')">Planify Logs</x-dropdown-link>
                         </x-slot>
                     </x-dropdown>
+
+                    {{-- Mensajes de formularios --}}
+                    <x-nav-link :href="route('admin.mensajes.index')" :active="request()->is('admin/mensajes*')">
+                        Mensajes formularios
+                        @if($mensajesSinLeer > 0)
+                            <span class="ml-1 inline-flex items-center justify-center rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{{ $mensajesSinLeer > 99 ? '99+' : $mensajesSinLeer }}</span>
+                        @endif
+                    </x-nav-link>
 
                     {{-- Formularios (acceso directo) --}}
                     <x-nav-link :href="url('admin/settings?tab=forms')" :active="request()->is('admin/settings*') && request('tab') === 'forms'">
@@ -133,6 +148,10 @@
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="url('admin/usados')" :active="request()->is('admin/usados*')">
                 Usados
+            </x-responsive-nav-link>
+
+            <x-responsive-nav-link :href="route('admin.mensajes.index')" :active="request()->is('admin/mensajes*')">
+                Mensajes formularios @if($mensajesSinLeer > 0)({{ $mensajesSinLeer }})@endif
             </x-responsive-nav-link>
 
             <div class="px-4 pt-2 pb-1 text-xs font-semibold text-gray-400 uppercase tracking-wider">Marketing</div>

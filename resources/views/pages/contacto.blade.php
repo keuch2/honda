@@ -115,6 +115,14 @@
                         </div>
                     @endif
                     
+                    @if($errors->any())
+                        <div style="background: #f8d7da; border: 1px solid #f5c6cb; color: #721c24; padding: 15px 20px; border-radius: 4px; margin-bottom: 20px;">
+                            @foreach($errors->all() as $error)
+                                <div><i class="fas fa-exclamation-circle"></i> {{ $error }}</div>
+                            @endforeach
+                        </div>
+                    @endif
+
                     <form method="POST" action="{{ route('contacto.submit') }}">
                         @csrf
                         

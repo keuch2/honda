@@ -2,10 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Lead;
 use App\Models\LandingPage;
+use App\Models\Lead;
 use App\Models\Modelo;
 use App\Models\SiteSetting;
+use App\Services\FormularioRecorder;
 use App\Services\PlanifyService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
@@ -23,7 +24,7 @@ class ModeloPageController extends Controller
 
     public function show(Modelo $modelo)
     {
-        if (!$modelo->is_active) {
+        if (! $modelo->is_active) {
             abort(404);
         }
 
@@ -40,13 +41,13 @@ class ModeloPageController extends Controller
 
     public function landing(LandingPage $landingPage)
     {
-        if (!$landingPage->is_active) {
+        if (! $landingPage->is_active) {
             abort(404);
         }
 
         $modelo = $landingPage->modelo;
 
-        if (!$modelo) {
+        if (! $modelo) {
             abort(404);
         }
 
@@ -87,28 +88,30 @@ class ModeloPageController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        $emailDestino = SiteSetting::get('email_landing');
-        if ($emailDestino) {
-            try {
-                Mail::raw(
-                    "Nuevo lead desde Landing Page: {$landingPage->titulo}\n\n" .
-                    "Nombre: {$lead->nombre}\n" .
-                    "Email: {$lead->email}\n" .
-                    "Teléfono: {$lead->telefono}\n" .
-                    "Ciudad: {$lead->ciudad}\n" .
-                    "Modelo: {$lead->modelo_consultado}\n" .
-                    "Fuente: Landing Page\n" .
-                    "UTM Source: {$lead->utm_source}\n" .
-                    "UTM Campaign: {$lead->utm_campaign}\n",
-                    function ($message) use ($emailDestino, $landingPage) {
-                        $message->to($emailDestino)
-                            ->subject("Nuevo lead - {$landingPage->titulo}");
-                    }
-                );
-            } catch (\Exception $e) {
-                \Log::error('Error enviando email de lead: ' . $e->getMessage());
-            }
-        }
+        $mensaje = FormularioRecorder::registrar('landing', $request, [
+            'modelo' => $lead->modelo_consultado,
+            'landing_page_id' => $landingPage->id,
+            'lead_id' => $lead->id,
+        ]);
+
+        FormularioRecorder::notificar($mensaje, SiteSetting::get('email_landing'), function ($emailDestino) use ($lead, $landingPage) {
+            Mail::raw(
+                "Nuevo lead desde Landing Page: {$landingPage->titulo}\n\n".
+                "Nombre: {$lead->nombre}\n".
+                "Email: {$lead->email}\n".
+                "Teléfono: {$lead->telefono}\n".
+                "Ciudad: {$lead->ciudad}\n".
+                "Modelo: {$lead->modelo_consultado}\n".
+                "Fuente: Landing Page\n".
+                "UTM Source: {$lead->utm_source}\n".
+                "UTM Campaign: {$lead->utm_campaign}\n",
+                function ($message) use ($emailDestino, $landingPage, $lead) {
+                    $message->to($emailDestino)
+                        ->replyTo($lead->email, $lead->nombre)
+                        ->subject("Nuevo lead - {$landingPage->titulo}");
+                }
+            );
+        });
 
         PlanifyService::sendLead($lead, 'landing', $request->all());
 
@@ -142,22 +145,23 @@ class ModeloPageController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        $emailDestino = SiteSetting::get('email_testdrive');
-        if ($emailDestino) {
-            try {
-                Mail::raw(
-                    "Nueva solicitud de Test Drive\n\n" .
-                    "Nombre: {$data['nombre']}\nEmail: {$data['email']}\n" .
-                    "Teléfono: {$data['telefono']}\nCiudad: {$data['ciudad']}\n" .
-                    "Modelo: {$data['modelo']}\nComentarios: " . ($data['comentarios'] ?? 'N/A'),
-                    function ($message) use ($emailDestino) {
-                        $message->to($emailDestino)->subject('Nueva solicitud de Test Drive');
-                    }
-                );
-            } catch (\Exception $e) {
-                \Log::error('Error enviando email test drive: ' . $e->getMessage());
-            }
-        }
+        $mensaje = FormularioRecorder::registrar($lead->fuente, $request, [
+            'modelo' => $data['modelo'],
+            'landing_page_id' => $lead->landing_page_id,
+            'lead_id' => $lead->id,
+        ]);
+
+        FormularioRecorder::notificar($mensaje, SiteSetting::get('email_testdrive'), function ($emailDestino) use ($data) {
+            Mail::raw(
+                "Nueva solicitud de Test Drive\n\n".
+                "Nombre: {$data['nombre']}\nEmail: {$data['email']}\n".
+                "Teléfono: {$data['telefono']}\nCiudad: {$data['ciudad']}\n".
+                "Modelo: {$data['modelo']}\nComentarios: ".($data['comentarios'] ?? 'N/A'),
+                function ($message) use ($emailDestino, $data) {
+                    $message->to($emailDestino)->replyTo($data['email'], $data['nombre'])->subject('Nueva solicitud de Test Drive');
+                }
+            );
+        });
 
         $fuente = $request->input('landing_page_id') ? 'landing-testdrive' : 'testdrive';
         PlanifyService::sendLead($lead, $fuente, $request->all());
@@ -192,22 +196,23 @@ class ModeloPageController extends Controller
             'ip_address' => $request->ip(),
         ]);
 
-        $emailDestino = SiteSetting::get('email_cotizar');
-        if ($emailDestino) {
-            try {
-                Mail::raw(
-                    "Nueva solicitud de Cotización\n\n" .
-                    "Nombre: {$data['nombre']}\nEmail: {$data['email']}\n" .
-                    "Teléfono: {$data['telefono']}\nCiudad: {$data['ciudad']}\n" .
-                    "Modelo: {$data['modelo']}\nComentarios: " . ($data['comentarios'] ?? 'N/A'),
-                    function ($message) use ($emailDestino) {
-                        $message->to($emailDestino)->subject('Nueva solicitud de Cotización');
-                    }
-                );
-            } catch (\Exception $e) {
-                \Log::error('Error enviando email cotizar: ' . $e->getMessage());
-            }
-        }
+        $mensaje = FormularioRecorder::registrar($lead->fuente, $request, [
+            'modelo' => $data['modelo'],
+            'landing_page_id' => $lead->landing_page_id,
+            'lead_id' => $lead->id,
+        ]);
+
+        FormularioRecorder::notificar($mensaje, SiteSetting::get('email_cotizar'), function ($emailDestino) use ($data) {
+            Mail::raw(
+                "Nueva solicitud de Cotización\n\n".
+                "Nombre: {$data['nombre']}\nEmail: {$data['email']}\n".
+                "Teléfono: {$data['telefono']}\nCiudad: {$data['ciudad']}\n".
+                "Modelo: {$data['modelo']}\nComentarios: ".($data['comentarios'] ?? 'N/A'),
+                function ($message) use ($emailDestino, $data) {
+                    $message->to($emailDestino)->replyTo($data['email'], $data['nombre'])->subject('Nueva solicitud de Cotización');
+                }
+            );
+        });
 
         $fuente = $request->input('landing_page_id') ? 'landing-cotizar' : 'cotizar';
         PlanifyService::sendLead($lead, $fuente, $request->all());

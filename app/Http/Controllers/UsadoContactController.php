@@ -4,10 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Usado;
 use App\Models\UsadoInquiry;
+use App\Services\FormularioRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -42,32 +42,35 @@ class UsadoContactController extends Controller
         $inquiry = UsadoInquiry::create(array_merge(
             Arr::except($data, ['form_identifier']),
             [
-            'source_url' => $data['source_url'] ?? $request->headers->get('referer'),
-            'ip_address' => $request->ip(),
-            'user_agent' => Str::limit($request->userAgent(), 255),
-        ]));
+                'source_url' => $data['source_url'] ?? $request->headers->get('referer'),
+                'ip_address' => $request->ip(),
+                'user_agent' => Str::limit($request->userAgent(), 255),
+            ]));
 
         $recipient = config('usados.contact_recipient');
         $cc = config('usados.contact_cc');
 
-        try {
+        $mensaje = FormularioRecorder::registrar('usado', $request, [
+            'telefono' => trim(($inquiry->telefono_pais ? $inquiry->telefono_pais.' ' : '').$inquiry->telefono),
+            'modelo' => $inquiry->usado ? trim($inquiry->usado->displayName().' '.$inquiry->usado->anio) : null,
+            'origen_url' => $inquiry->source_url,
+            'usado_inquiry_id' => $inquiry->id,
+        ]);
+
+        FormularioRecorder::notificar($mensaje, $recipient, function ($recipient) use ($inquiry, $cc) {
             Mail::send('emails.usados.inquiry', [
                 'inquiry' => $inquiry,
                 'usado' => $inquiry->usado,
             ], function ($message) use ($inquiry, $recipient, $cc) {
                 $message->to($recipient)
-                    ->subject('Consulta Usado: ' . (optional($inquiry->usado)->displayName() ?? 'Sin unidad'));
+                    ->replyTo($inquiry->email, $inquiry->nombre)
+                    ->subject('Consulta Usado: '.(optional($inquiry->usado)->displayName() ?? 'Sin unidad'));
 
                 if ($cc) {
                     $message->cc($cc);
                 }
             });
-        } catch (\Throwable $exception) {
-            Log::error('Error enviando email de contacto de usado', [
-                'error' => $exception->getMessage(),
-                'inquiry_id' => $inquiry->id,
-            ]);
-        }
+        });
 
         return back()->with('status', '¡Gracias! Recibimos tu consulta y te contactaremos a la brevedad.');
     }

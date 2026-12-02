@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\HomepageSlideController as AdminHomepageSlideController;
 use App\Http\Controllers\Admin\LandingPageController as AdminLandingPageController;
 use App\Http\Controllers\Admin\LeadController as AdminLeadController;
+use App\Http\Controllers\Admin\MensajeFormularioController as AdminMensajeFormularioController;
 use App\Http\Controllers\Admin\ModeloController as AdminModeloController;
 use App\Http\Controllers\Admin\NoticiaController as AdminNoticiaController;
 use App\Http\Controllers\Admin\OfertaController as AdminOfertaController;
@@ -30,10 +31,7 @@ Route::get('/contacto', function () {
     return view('pages.contacto', ['pagina' => \App\Models\Pagina::para('contacto')]);
 })->name('contacto');
 
-Route::post('/contacto', function () {
-    // TODO: Implementar envío de email
-    return back()->with('success', 'Mensaje enviado correctamente. Te responderemos a la brevedad.');
-})->name('contacto.submit');
+Route::post('/contacto', [\App\Http\Controllers\ContactoController::class, 'store'])->name('contacto.submit');
 
 Route::get('/vicar', function () {
     return view('pages.vicar', ['pagina' => \App\Models\Pagina::para('vicar')]);
@@ -160,6 +158,13 @@ Route::middleware(['web', 'auth'])->prefix('admin')->name('admin.')->group(funct
     Route::put('landing-pages/{landingPage}', [AdminLandingPageController::class, 'update'])->name('landing-pages.update');
 
     // Leads
+    Route::get('mensajes', [AdminMensajeFormularioController::class, 'index'])->name('mensajes.index');
+    Route::get('mensajes/export', [AdminMensajeFormularioController::class, 'export'])->name('mensajes.export');
+    Route::post('mensajes/marcar-leidos', [AdminMensajeFormularioController::class, 'marcarTodosLeidos'])->name('mensajes.marcar-leidos');
+    Route::get('mensajes/{mensaje}', [AdminMensajeFormularioController::class, 'show'])->name('mensajes.show');
+    Route::post('mensajes/{mensaje}/no-leido', [AdminMensajeFormularioController::class, 'marcarNoLeido'])->name('mensajes.no-leido');
+    Route::delete('mensajes/{mensaje}', [AdminMensajeFormularioController::class, 'destroy'])->name('mensajes.destroy');
+
     Route::get('leads', [AdminLeadController::class, 'index'])->name('leads.index');
     Route::get('leads/export', [AdminLeadController::class, 'export'])->name('leads.export');
     Route::get('leads/{lead}', [AdminLeadController::class, 'show'])->name('leads.show');
