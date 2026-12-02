@@ -932,6 +932,23 @@ body {
     color: #999;
 }
 
+.footer-credit {
+    margin-top: -8px;
+    font-size: 10px;
+}
+
+.footer-credit a {
+    color: #999;
+    opacity: 0.7;
+    text-decoration: none;
+    transition: opacity 0.2s;
+}
+
+.footer-credit a:hover {
+    opacity: 1;
+    text-decoration: underline;
+}
+
 /* CTA Flotante Test Drive y Cotizar */
 .floating-cta {
     position: fixed;

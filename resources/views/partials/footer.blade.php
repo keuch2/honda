@@ -63,6 +63,7 @@
                 <img src="{{ asset('assets/images/logohonda-footer.png') }}" alt="Honda Paraguay">
             </div>
             <p class="footer-copy">VICAR S.A. representante exclusivo de los automóviles Honda en Paraguay</p>
+            <p class="footer-credit"><a href="https://mister.com.py" target="_blank" rel="noopener">Sitio desarrollado por Mister Co.</a></p>
         </div>
     </div>
 </footer>
