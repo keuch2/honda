@@ -39,8 +39,8 @@ This is a Honda dealership website for Paraguay, built as a standard Laravel 12 
 
 ### Routing
 
-- `routes/web.php` — all public and admin routes (no `api.php`; API endpoints live in web.php under `/api` prefix)
-- `routes/admin.php` — loaded by `RouteServiceProvider` with `['web', 'auth']` middleware
+- `routes/web.php` — **all** public, API (`/api` prefix, `api.` names) and admin routes. Admin routes are in the `Route::middleware(['web','auth'])->prefix('admin')->name('admin.')` group near the bottom; controllers live in `app/Http/Controllers/Admin/`.
+- `routes/admin.php` — intentionally empty; kept only because `bootstrap/app.php` / `RouteServiceProvider` still load it. Don't add routes there.
 - `routes/auth.php` — Breeze auth routes
 - All admin routes are explicitly defined (not using `Route::resource`)
 
@@ -57,6 +57,18 @@ This is a Honda dealership website for Paraguay, built as a standard Laravel 12 
 | `Ubicacion` | Showrooms and workshops; served via JSON API for map rendering |
 | `SiteSetting` | Key-value config store with cached access (`SiteSetting::get('key')`) |
 
+| `HomepageSlide` | Homepage hero carousel slides |
+| `Noticia` / `Oferta` | News articles and offers |
+| `PlanifyLog` | Log of leads pushed to the Planify CRM |
+
+### Lead Flow
+
+Form submissions are handled in `ModeloPageController` (landing / test-drive / cotizar) and `UsadoContactController` (used-car inquiries). Each stores a `Lead` (or `UsadoInquiry`), emails recipients configured in `SiteSetting` / `config/usados.php`, and — for model forms — calls `App\Services\PlanifyService::sendLead()`, which maps form fields to the Planify CRM API (mapping, URL and per-form enable flags come from `SiteSetting`) and records a `PlanifyLog`.
+
+### Media URLs
+
+Image paths in the DB are mixed: legacy files under `public/assets/...` and admin uploads on the `public` disk (`storage/app/public`). Models resolve them through the `App\Models\Concerns\ResolvesMediaUrl` trait — use it rather than calling `asset()`/`Storage::url()` directly.
+
 ### View Data via ViewComposer
 
 `AppServiceProvider` registers a view composer that injects into all public layout views:
@@ -72,14 +84,19 @@ The composer catches exceptions so the site doesn't break before migrations are 
 - **Tailwind CSS 3** with `@tailwindcss/forms` plugin
 - **Alpine.js 3** for interactivity
 - **TinyMCE 8** for rich text in admin
-- **Vite 7** as the asset bundler (`resources/css/app.css`, `resources/js/app.js`)
+- **Vite 7** as the asset bundler (`resources/css/app.css`, `resources/js/app.js`). Note `buildDirectory: '../build'`: assets compile to `/build` at the repo root (committed), because production serves the **repo root** as document root (see root `index.php`). `deploy.sh` copies `build/` to `public/build/` on the server so Laravel's manifest lookup matches. Rebuild and commit `build/` after frontend changes.
+
+### Tests
+
+`tests/` is mostly Breeze defaults plus `SmtpSettingsTest`. `phpunit.xml` pins `APP_URL=http://localhost` because the local `.env` uses a sub-path (`http://localhost/honda-laravel`), which makes `route()` URLs 404 in tests. The many `check-*.php`, `debug-*.php`, `test*.php` files in the repo root are one-off server diagnostic scripts, not part of the app or test suite.
 
 ### Database
 
 - Default: SQLite (`database/database.sqlite`)
 - Tests: in-memory SQLite (configured in `phpunit.xml`)
 - Key custom config: `config/usados.php`
-- `SiteSetting` model provides a cached key-value store for runtime configuration (WhatsApp numbers, tracking IDs, SEO defaults, form field definitions, email recipients)
+- `SiteSetting` model provides a cached key-value store for runtime configuration (WhatsApp numbers, tracking IDs, SEO defaults, form field definitions, email recipients, SMTP account). Settings are edited via tabs in `admin/settings/index.blade.php`, each tab posting to its own `SettingsController::update*` action, which must call `SiteSetting::clearGroupCache($group)`.
+- **SMTP**: when `smtp_enabled` is on, `AppServiceProvider::applySmtpSettings()` overrides `mail.default`/`mail.mailers.smtp`/`mail.from` at boot from the `smtp` settings group (password stored with `Crypt::encryptString`). Otherwise the `.env` `MAIL_*` values apply.
 
 ### Deployment Target
 
@@ -87,4 +104,4 @@ The project deploys to a **cloud server** (root@168.181.184.99, port 5519). Depl
 ```bash
 bash deploy.sh
 ```
-Credentials are stored locally in `.deploy.env` (gitignored). The server runs PHP 8.3 at `/opt/php8-3/bin/php-cli` and the project lives at `/home/honda/public_html`.
+It requires a clean working tree, pushes `main`, then over SSH runs `git pull`, syncs `build/`, `composer install --no-dev`, `migrate --force`, and rebuilds config/route/view caches. Credentials are stored locally in `.deploy.env` (gitignored). The server runs PHP 8.3 at `/opt/php8-3/bin/php-cli` and the project lives at `/home/honda/public_html`.

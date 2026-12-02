@@ -6,12 +6,15 @@ use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\Mail;
 
 class SettingsController extends Controller
 {
     public function index()
     {
         $settings = SiteSetting::all()->groupBy('group');
+
         return view('admin.settings.index', compact('settings'));
     }
 
@@ -207,5 +210,74 @@ class SettingsController extends Controller
 
         return redirect()->route('admin.settings.index', ['tab' => 'whatsapp'])
             ->with('status', 'Configuración de WhatsApp actualizada.');
+    }
+
+    public function updateSmtp(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'smtp_host' => ['nullable', 'string', 'max:255', 'required_if:smtp_enabled,1'],
+            'smtp_port' => ['nullable', 'integer', 'between:1,65535', 'required_if:smtp_enabled,1'],
+            'smtp_encryption' => ['nullable', 'in:tls,ssl,none'],
+            'smtp_username' => ['nullable', 'string', 'max:255'],
+            'smtp_password' => ['nullable', 'string', 'max:255'],
+            'smtp_from_address' => ['nullable', 'email', 'max:255', 'required_if:smtp_enabled,1'],
+            'smtp_from_name' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $fields = [
+            'smtp_enabled' => ['label' => 'Usar SMTP personalizado', 'type' => 'boolean', 'value' => $request->boolean('smtp_enabled') ? '1' : '0'],
+            'smtp_host' => ['label' => 'Servidor SMTP', 'type' => 'text', 'value' => $data['smtp_host'] ?? ''],
+            'smtp_port' => ['label' => 'Puerto SMTP', 'type' => 'text', 'value' => (string) ($data['smtp_port'] ?? '')],
+            'smtp_encryption' => ['label' => 'Encriptación SMTP', 'type' => 'text', 'value' => $data['smtp_encryption'] ?? 'tls'],
+            'smtp_username' => ['label' => 'Usuario SMTP', 'type' => 'text', 'value' => $data['smtp_username'] ?? ''],
+            'smtp_from_address' => ['label' => 'Email remitente', 'type' => 'text', 'value' => $data['smtp_from_address'] ?? ''],
+            'smtp_from_name' => ['label' => 'Nombre remitente', 'type' => 'text', 'value' => $data['smtp_from_name'] ?? ''],
+        ];
+
+        // Password: blank keeps the stored one; "clear" checkbox removes it.
+        if ($request->boolean('smtp_password_clear')) {
+            $fields['smtp_password'] = ['label' => 'Contraseña SMTP', 'type' => 'password', 'value' => ''];
+        } elseif (filled($data['smtp_password'] ?? null)) {
+            $fields['smtp_password'] = ['label' => 'Contraseña SMTP', 'type' => 'password', 'value' => Crypt::encryptString($data['smtp_password'])];
+        }
+
+        foreach ($fields as $key => $meta) {
+            SiteSetting::updateOrCreate(
+                ['key' => $key],
+                [
+                    'group' => 'smtp',
+                    'value' => $meta['value'],
+                    'type' => $meta['type'],
+                    'label' => $meta['label'],
+                ]
+            );
+        }
+
+        SiteSetting::clearGroupCache('smtp');
+
+        return redirect()->route('admin.settings.index', ['tab' => 'smtp'])
+            ->with('status', 'Configuración SMTP actualizada.');
+    }
+
+    public function testSmtp(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'test_email' => ['required', 'email'],
+        ]);
+
+        try {
+            Mail::raw(
+                'Este es un correo de prueba enviado desde el panel de administración de '.config('app.name').'. Si lo recibiste, la configuración SMTP funciona correctamente.',
+                fn ($message) => $message->to($data['test_email'])->subject('Prueba de configuración SMTP')
+            );
+        } catch (\Throwable $e) {
+            return redirect()->route('admin.settings.index', ['tab' => 'smtp'])
+                ->with('smtp_error', 'No se pudo enviar el correo de prueba: '.$e->getMessage());
+        }
+
+        $mailer = config('mail.default');
+
+        return redirect()->route('admin.settings.index', ['tab' => 'smtp'])
+            ->with('status', "Correo de prueba enviado a {$data['test_email']} (mailer: {$mailer}).");
     }
 }

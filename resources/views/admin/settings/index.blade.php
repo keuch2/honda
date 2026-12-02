@@ -5,7 +5,7 @@
         <div class="max-w-5xl mx-auto sm:px-6 lg:px-8">
             <div class="mb-6">
                 <h1 class="text-2xl font-semibold text-gray-900">Configuración del Sitio</h1>
-                <p class="text-sm text-gray-500">SEO, códigos de seguimiento, emails, formularios y WhatsApp.</p>
+                <p class="text-sm text-gray-500">SEO, códigos de seguimiento, emails, SMTP, formularios y WhatsApp.</p>
             </div>
 
             @if(session('status'))
@@ -27,6 +27,7 @@
                         <button @click="tab = 'emails'" :class="tab === 'emails' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Emails</button>
                         <button @click="tab = 'forms'" :class="tab === 'forms' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Formularios</button>
                         <button @click="tab = 'whatsapp'" :class="tab === 'whatsapp' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">WhatsApp</button>
+                        <button @click="tab = 'smtp'" :class="tab === 'smtp' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">SMTP</button>
                         <button @click="tab = 'integrations'" :class="tab === 'integrations' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Integraciones</button>
                     </nav>
                 </div>
@@ -134,6 +135,96 @@
                             </div>
                             <div class="flex justify-end">
                                 <button type="submit" class="px-4 py-2 bg-red-600 text-white text-sm rounded hover:bg-red-700 font-semibold uppercase tracking-widest">Guardar</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- SMTP -->
+                <div x-show="tab === 'smtp'" class="space-y-6">
+                    @if(session('smtp_error'))
+                        <div class="rounded-md bg-red-50 p-4">
+                            <p class="text-sm text-red-700">{{ session('smtp_error') }}</p>
+                        </div>
+                    @endif
+                    @if($errors->any())
+                        <div class="rounded-md bg-red-50 p-4">
+                            <ul class="text-sm text-red-700 list-disc pl-5">
+                                @foreach($errors->all() as $error)
+                                    <li>{{ $error }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
+                    <form action="{{ route('admin.settings.smtp') }}" method="POST">
+                        @csrf
+                        <div class="bg-white shadow-sm sm:rounded-lg p-6 space-y-6">
+                            <h3 class="text-lg font-medium text-gray-900">Cuenta de envío (SMTP)</h3>
+                            <p class="text-sm text-gray-500">Cuenta con la que el sitio envía los correos de los formularios. Si está desactivado, se usa la configuración del servidor (.env).</p>
+
+                            <label class="flex items-center gap-2">
+                                <input type="checkbox" name="smtp_enabled" value="1" class="rounded border-gray-300" {{ $s('smtp_enabled') === '1' ? 'checked' : '' }}>
+                                <span class="text-sm font-medium text-gray-700">Usar esta cuenta SMTP para enviar los correos del sitio</span>
+                            </label>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Servidor SMTP</label>
+                                    <input type="text" name="smtp_host" value="{{ $s('smtp_host') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm" placeholder="smtp.gmail.com">
+                                </div>
+                                <div class="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700">Puerto</label>
+                                        <input type="number" name="smtp_port" value="{{ $s('smtp_port', '587') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm" placeholder="587">
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-medium text-gray-700">Encriptación</label>
+                                        @php $enc = $s('smtp_encryption', 'tls'); @endphp
+                                        <select name="smtp_encryption" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm">
+                                            <option value="tls" @selected($enc === 'tls')>TLS / STARTTLS (587)</option>
+                                            <option value="ssl" @selected($enc === 'ssl')>SSL (465)</option>
+                                            <option value="none" @selected($enc === 'none')>Ninguna</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Usuario</label>
+                                    <input type="text" name="smtp_username" value="{{ $s('smtp_username') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm" autocomplete="off" placeholder="web@honda.com.py">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Contraseña</label>
+                                    <input type="password" name="smtp_password" value="" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm" autocomplete="new-password" placeholder="{{ ($allSettings['smtp_password']->value ?? '') !== '' ? '•••••••• (guardada — dejar vacío para mantener)' : '' }}">
+                                    @if(($allSettings['smtp_password']->value ?? '') !== '')
+                                        <label class="mt-2 flex items-center gap-2">
+                                            <input type="checkbox" name="smtp_password_clear" value="1" class="rounded border-gray-300">
+                                            <span class="text-xs text-gray-500">Borrar contraseña guardada</span>
+                                        </label>
+                                    @endif
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Email remitente (From)</label>
+                                    <input type="email" name="smtp_from_address" value="{{ $s('smtp_from_address') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm" placeholder="web@honda.com.py">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Nombre remitente</label>
+                                    <input type="text" name="smtp_from_name" value="{{ $s('smtp_from_name') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm" placeholder="Honda Paraguay">
+                                </div>
+                            </div>
+                            <div class="flex justify-end">
+                                <button type="submit" class="px-4 py-2 bg-red-600 text-white text-sm rounded hover:bg-red-700 font-semibold uppercase tracking-widest">Guardar</button>
+                            </div>
+                        </div>
+                    </form>
+
+                    <form action="{{ route('admin.settings.smtp.test') }}" method="POST">
+                        @csrf
+                        <div class="bg-white shadow-sm sm:rounded-lg p-6 space-y-4">
+                            <h3 class="text-lg font-medium text-gray-900">Enviar correo de prueba</h3>
+                            <p class="text-sm text-gray-500">Guardá la configuración primero; la prueba usa los datos guardados.</p>
+                            <div class="flex flex-col md:flex-row gap-4">
+                                <input type="email" name="test_email" value="{{ old('test_email', auth()->user()->email ?? '') }}" required class="block w-full md:flex-1 rounded-md border-gray-300 shadow-sm sm:text-sm" placeholder="destino@ejemplo.com">
+                                <button type="submit" class="px-4 py-2 bg-gray-800 text-white text-sm rounded hover:bg-gray-700 font-semibold uppercase tracking-widest">Enviar prueba</button>
                             </div>
                         </div>
                     </form>

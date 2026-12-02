@@ -198,6 +198,8 @@ Route::middleware(['web', 'auth'])->prefix('admin')->name('admin.')->group(funct
     Route::post('settings/forms', [AdminSettingsController::class, 'updateForms'])->name('settings.forms');
     Route::post('settings/whatsapp', [AdminSettingsController::class, 'updateWhatsapp'])->name('settings.whatsapp');
     Route::post('settings/integrations', [AdminSettingsController::class, 'updateIntegrations'])->name('settings.integrations');
+    Route::post('settings/smtp', [AdminSettingsController::class, 'updateSmtp'])->name('settings.smtp');
+    Route::post('settings/smtp/test', [AdminSettingsController::class, 'testSmtp'])->name('settings.smtp.test');
 
     // Planify logs
     Route::get('planify-logs', [App\Http\Controllers\Admin\PlanifyLogController::class, 'index'])->name('planify-logs.index');
