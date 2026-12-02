@@ -147,6 +147,11 @@ body {
     flex-direction: column;
 }
 
+/* Evita heredar el gap/padding de .nav-menu ul */
+.nav-menu .dropdown-menu {
+    gap: 0;
+}
+
 .menu-item-has-dropdown:hover .dropdown-menu {
     opacity: 1;
     visibility: visible;
@@ -1474,6 +1479,10 @@ body {
     /* Dropdown controlado por JavaScript, no por hover en móvil */
     .menu-item-has-dropdown.dropdown-active .dropdown-menu {
         max-height: 400px;
+    }
+
+    .nav-menu .dropdown-menu {
+        padding: 0;
     }
     
     .dropdown-menu a {
