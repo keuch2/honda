@@ -4,10 +4,14 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Mail;
+use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
+use Symfony\Component\Mailer\Transport\Smtp\Stream\SocketStream;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
 
 class SettingsController extends Controller
 {
@@ -259,25 +263,153 @@ class SettingsController extends Controller
             ->with('status', 'Configuración SMTP actualizada.');
     }
 
-    public function testSmtp(Request $request): RedirectResponse
+    /**
+     * Test the SMTP values currently typed in the form (not necessarily saved):
+     * action=verify connects, negotiates TLS and authenticates without sending;
+     * action=send additionally delivers a test message to test_email.
+     */
+    public function testSmtp(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'test_email' => ['required', 'email'],
+            'action' => ['required', 'in:verify,send'],
+            'smtp_host' => ['required', 'string', 'max:255'],
+            'smtp_port' => ['required', 'integer', 'between:1,65535'],
+            'smtp_encryption' => ['nullable', 'in:tls,ssl,none'],
+            'smtp_username' => ['nullable', 'string', 'max:255'],
+            'smtp_password' => ['nullable', 'string', 'max:255'],
+            'smtp_from_address' => ['required_if:action,send', 'nullable', 'email', 'max:255'],
+            'smtp_from_name' => ['nullable', 'string', 'max:255'],
+            'test_email' => ['required_if:action,send', 'nullable', 'email', 'max:255'],
+        ], [
+            'smtp_host.required' => 'Indicá el servidor SMTP.',
+            'smtp_port.required' => 'Indicá el puerto.',
+            'smtp_from_address.required_if' => 'Indicá el email remitente para enviar la prueba.',
+            'test_email.required_if' => 'Indicá a qué email enviar la prueba.',
         ]);
 
-        try {
-            Mail::raw(
-                'Este es un correo de prueba enviado desde el panel de administración de '.config('app.name').'. Si lo recibiste, la configuración SMTP funciona correctamente.',
-                fn ($message) => $message->to($data['test_email'])->subject('Prueba de configuración SMTP')
-            );
-        } catch (\Throwable $e) {
-            return redirect()->route('admin.settings.index', ['tab' => 'smtp'])
-                ->with('smtp_error', 'No se pudo enviar el correo de prueba: '.$e->getMessage());
+        $encryption = $data['smtp_encryption'] ?? 'tls';
+        $username = $data['smtp_username'] ?? null;
+        $password = $this->resolveSmtpPassword($request, $data['smtp_password'] ?? null);
+
+        $transport = new EsmtpTransport($data['smtp_host'], (int) $data['smtp_port'], $encryption === 'ssl');
+        $transport->setAutoTls($encryption !== 'none');
+        // With "TLS" selected, fail instead of silently sending credentials in clear text.
+        $transport->setRequireTls($encryption === 'tls');
+        if ($localDomain = parse_url((string) config('app.url'), PHP_URL_HOST)) {
+            $transport->setLocalDomain($localDomain);
+        }
+        if ($username) {
+            $transport->setUsername($username);
+            $transport->setPassword($password ?? '');
+        }
+        $stream = $transport->getStream();
+        if ($stream instanceof SocketStream) {
+            $stream->setTimeout(15);
         }
 
-        $mailer = config('mail.default');
+        $steps = [];
+        $target = "{$data['smtp_host']}:{$data['smtp_port']}";
 
-        return redirect()->route('admin.settings.index', ['tab' => 'smtp'])
-            ->with('status', "Correo de prueba enviado a {$data['test_email']} (mailer: {$mailer}).");
+        try {
+            $transport->start();
+        } catch (\Throwable $e) {
+            $steps[] = ['ok' => false, 'label' => "Conexión y autenticación con {$target}", 'detail' => $this->explainSmtpError($e->getMessage()), 'raw' => $e->getMessage()];
+
+            return response()->json(['ok' => false, 'steps' => $steps]);
+        }
+
+        $steps[] = ['ok' => true, 'label' => "Conexión con {$target}", 'detail' => match ($encryption) {
+            'ssl' => 'Conectado con SSL.',
+            'none' => 'Conectado sin encriptación.',
+            default => 'Conectado y canal cifrado con STARTTLS.',
+        }];
+
+        if (! $username) {
+            $steps[] = ['ok' => true, 'label' => 'Autenticación', 'detail' => 'No se indicó usuario: no se probó autenticación.'];
+        } elseif (! $this->serverOffersAuth($transport)) {
+            $steps[] = ['ok' => false, 'label' => 'Autenticación', 'detail' => 'El servidor no ofrece autenticación en esta conexión, así que el usuario y la contraseña no se pudieron verificar. Revisá el tipo de encriptación o el servidor.'];
+
+            return response()->json(['ok' => false, 'steps' => $steps]);
+        } else {
+            $steps[] = ['ok' => true, 'label' => 'Autenticación', 'detail' => "Usuario y contraseña aceptados para {$username}."];
+        }
+
+        if ($data['action'] === 'send') {
+            try {
+                $email = (new Email)
+                    ->from(new Address($data['smtp_from_address'], $data['smtp_from_name'] ?? ''))
+                    ->to($data['test_email'])
+                    ->subject('Prueba de configuración SMTP - '.config('app.name'))
+                    ->text('Este es un correo de prueba enviado desde el panel de administración de '.config('app.name').".\n\nServidor: {$target}\nUsuario: ".($username ?: '(sin autenticación)')."\n\nSi lo recibiste, la configuración SMTP funciona correctamente.");
+
+                $transport->send($email);
+                $steps[] = ['ok' => true, 'label' => 'Envío', 'detail' => "Mensaje aceptado por el servidor para {$data['test_email']}. Revisá la bandeja de entrada (y spam)."];
+            } catch (\Throwable $e) {
+                $steps[] = ['ok' => false, 'label' => 'Envío', 'detail' => $this->explainSmtpError($e->getMessage()), 'raw' => $e->getMessage()];
+            }
+        }
+
+        try {
+            $transport->stop();
+        } catch (\Throwable) {
+            // ignore
+        }
+
+        return response()->json([
+            'ok' => collect($steps)->every('ok'),
+            'steps' => $steps,
+        ]);
+    }
+
+    private function serverOffersAuth(EsmtpTransport $transport): bool
+    {
+        // Symfony skips AUTH silently when the server doesn't advertise it; read the
+        // EHLO capabilities it parsed so we don't report unverified credentials as OK.
+        try {
+            $capabilities = (new \ReflectionProperty(EsmtpTransport::class, 'capabilities'))->getValue($transport);
+        } catch (\Throwable) {
+            return true;
+        }
+
+        return is_array($capabilities) && array_key_exists('AUTH', $capabilities);
+    }
+
+    private function resolveSmtpPassword(Request $request, ?string $typed): ?string
+    {
+        if (filled($typed)) {
+            return $typed;
+        }
+        if ($request->boolean('smtp_password_clear')) {
+            return null;
+        }
+
+        $stored = SiteSetting::where('key', 'smtp_password')->value('value');
+        if (! $stored) {
+            return null;
+        }
+
+        try {
+            return Crypt::decryptString($stored);
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function explainSmtpError(string $message): string
+    {
+        $m = strtolower($message);
+
+        return match (true) {
+            str_contains($m, 'getaddrinfo') || str_contains($m, 'name or service not known') || str_contains($m, 'no such host') => 'No se encontró el servidor. Revisá que el nombre del servidor SMTP esté bien escrito.',
+            str_contains($m, 'timed out') || str_contains($m, 'timeout') => 'El servidor no respondió a tiempo. Puede que el puerto esté bloqueado o que el servidor/puerto no sean correctos.',
+            str_contains($m, 'connection refused') => 'El servidor rechazó la conexión en ese puerto. Revisá el puerto y el tipo de encriptación.',
+            str_contains($m, 'certificate') || str_contains($m, 'ssl') && str_contains($m, 'crypto') => 'Falló el cifrado TLS/SSL (certificado inválido o encriptación incorrecta). Probá con la otra opción de encriptación o usá el nombre exacto del servidor.',
+            str_contains($m, 'smtpclientauthentication is disabled') || str_contains($m, 'smtp auth') && str_contains($m, 'disabled') => 'Microsoft 365 tiene deshabilitado "SMTP AUTH" para esta cuenta. Un administrador de Microsoft 365 debe habilitarlo.',
+            str_contains($m, '535') || str_contains($m, 'authentication failed') || str_contains($m, 'authentication unsuccessful') || str_contains($m, 'invalid credentials') || str_contains($m, 'username and password not accepted') => 'Usuario o contraseña incorrectos (o la cuenta requiere contraseña de aplicación / tiene doble factor).',
+            str_contains($m, 'not support') && str_contains($m, 'auth') => 'El servidor no ofrece autenticación en esta conexión. Probá activando TLS/SSL.',
+            str_contains($m, 'sendasdenied') || str_contains($m, 'not allowed to send') || str_contains($m, 'sender address rejected') || str_contains($m, '550 5.7') => 'El servidor no permite enviar como ese remitente. El "Email remitente" debe ser la misma cuenta del usuario (o una autorizada).',
+            str_contains($m, 'relay') => 'El servidor no permite reenviar correo sin autenticación. Indicá usuario y contraseña.',
+            default => 'Error del servidor SMTP. Ver detalle técnico.',
+        };
     }
 }

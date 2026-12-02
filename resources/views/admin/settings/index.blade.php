@@ -142,11 +142,6 @@
 
                 <!-- SMTP -->
                 <div x-show="tab === 'smtp'" class="space-y-6">
-                    @if(session('smtp_error'))
-                        <div class="rounded-md bg-red-50 p-4">
-                            <p class="text-sm text-red-700">{{ session('smtp_error') }}</p>
-                        </div>
-                    @endif
                     @if($errors->any())
                         <div class="rounded-md bg-red-50 p-4">
                             <ul class="text-sm text-red-700 list-disc pl-5">
@@ -157,7 +152,7 @@
                         </div>
                     @endif
 
-                    <form action="{{ route('admin.settings.smtp') }}" method="POST">
+                    <form action="{{ route('admin.settings.smtp') }}" method="POST" x-data="smtpTester('{{ route('admin.settings.smtp.test') }}')">
                         @csrf
                         <div class="bg-white shadow-sm sm:rounded-lg p-6 space-y-6">
                             <h3 class="text-lg font-medium text-gray-900">Cuenta de envío (SMTP)</h3>
@@ -211,23 +206,91 @@
                                     <input type="text" name="smtp_from_name" value="{{ $s('smtp_from_name') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm" placeholder="Honda Paraguay">
                                 </div>
                             </div>
+
+                            <!-- Prueba -->
+                            <div class="rounded-md border border-gray-200 bg-gray-50 p-4 space-y-4">
+                                <div>
+                                    <h4 class="text-sm font-semibold text-gray-900">Probar la configuración</h4>
+                                    <p class="text-xs text-gray-500">Usa los datos escritos arriba, aunque todavía no estén guardados. Si dejás la contraseña vacía, se usa la guardada.</p>
+                                </div>
+                                <div class="flex flex-col md:flex-row md:items-end gap-3">
+                                    <button type="button" @click="run('verify')" :disabled="loading" class="px-4 py-2 bg-white border border-gray-300 text-gray-800 text-sm rounded hover:bg-gray-100 font-semibold disabled:opacity-50">
+                                        Probar conexión y credenciales
+                                    </button>
+                                    <div class="md:flex-1">
+                                        <label class="block text-xs font-medium text-gray-700">Enviar correo de prueba a</label>
+                                        <input type="email" x-model="testEmail" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm" placeholder="destino@ejemplo.com">
+                                    </div>
+                                    <button type="button" @click="run('send')" :disabled="loading" class="px-4 py-2 bg-gray-800 text-white text-sm rounded hover:bg-gray-700 font-semibold disabled:opacity-50">
+                                        Enviar correo de prueba
+                                    </button>
+                                </div>
+
+                                <p x-show="loading" x-cloak class="text-sm text-gray-600">Probando… (puede tardar hasta 15 segundos)</p>
+
+                                <div x-show="result" x-cloak class="rounded-md p-4 text-sm" :class="result && result.ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'">
+                                    <p class="font-semibold" x-text="result && result.ok ? (lastAction === 'send' ? 'Correo de prueba enviado correctamente.' : 'La conexión y las credenciales funcionan.') : 'La prueba falló.'"></p>
+                                    <ul class="mt-2 space-y-2">
+                                        <template x-for="step in (result ? result.steps : [])">
+                                            <li>
+                                                <span x-text="step.ok ? '✓' : '✗'" class="font-bold"></span>
+                                                <span class="font-medium" x-text="step.label"></span>:
+                                                <span x-text="step.detail"></span>
+                                                <template x-if="step.raw">
+                                                    <details class="mt-1 text-xs opacity-80">
+                                                        <summary class="cursor-pointer">Detalle técnico</summary>
+                                                        <pre class="whitespace-pre-wrap break-all" x-text="step.raw"></pre>
+                                                    </details>
+                                                </template>
+                                            </li>
+                                        </template>
+                                    </ul>
+                                </div>
+                            </div>
+
                             <div class="flex justify-end">
                                 <button type="submit" class="px-4 py-2 bg-red-600 text-white text-sm rounded hover:bg-red-700 font-semibold uppercase tracking-widest">Guardar</button>
                             </div>
                         </div>
                     </form>
-
-                    <form action="{{ route('admin.settings.smtp.test') }}" method="POST">
-                        @csrf
-                        <div class="bg-white shadow-sm sm:rounded-lg p-6 space-y-4">
-                            <h3 class="text-lg font-medium text-gray-900">Enviar correo de prueba</h3>
-                            <p class="text-sm text-gray-500">Guardá la configuración primero; la prueba usa los datos guardados.</p>
-                            <div class="flex flex-col md:flex-row gap-4">
-                                <input type="email" name="test_email" value="{{ old('test_email', auth()->user()->email ?? '') }}" required class="block w-full md:flex-1 rounded-md border-gray-300 shadow-sm sm:text-sm" placeholder="destino@ejemplo.com">
-                                <button type="submit" class="px-4 py-2 bg-gray-800 text-white text-sm rounded hover:bg-gray-700 font-semibold uppercase tracking-widest">Enviar prueba</button>
-                            </div>
-                        </div>
-                    </form>
+                    <script>
+                        function smtpTester(url) {
+                            return {
+                                url,
+                                testEmail: @js(auth()->user()->email ?? ''),
+                                loading: false,
+                                result: null,
+                                lastAction: null,
+                                async run(action) {
+                                    this.loading = true;
+                                    this.result = null;
+                                    this.lastAction = action;
+                                    const data = new FormData(this.$root);
+                                    data.set('action', action);
+                                    data.set('test_email', this.testEmail || '');
+                                    try {
+                                        const res = await fetch(this.url, {
+                                            method: 'POST',
+                                            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                                            body: data,
+                                        });
+                                        const json = await res.json().catch(() => null);
+                                        if (res.status === 422 && json && json.errors) {
+                                            this.result = { ok: false, steps: Object.values(json.errors).flat().map(m => ({ ok: false, label: 'Datos', detail: m })) };
+                                        } else if (!res.ok || !json) {
+                                            this.result = { ok: false, steps: [{ ok: false, label: 'Error', detail: 'El servidor respondió ' + res.status + '. Recargá la página e intentá de nuevo.' }] };
+                                        } else {
+                                            this.result = json;
+                                        }
+                                    } catch (e) {
+                                        this.result = { ok: false, steps: [{ ok: false, label: 'Error', detail: 'No se pudo contactar al servidor: ' + e.message }] };
+                                    } finally {
+                                        this.loading = false;
+                                    }
+                                },
+                            };
+                        }
+                    </script>
                 </div>
 
                 @php

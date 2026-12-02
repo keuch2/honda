@@ -86,6 +86,7 @@ class AppServiceProvider extends ServiceProvider
             // ssl = implicit TLS (typically 465); tls = STARTTLS when offered; none = plain.
             'mail.mailers.smtp.scheme' => $encryption === 'ssl' ? 'smtps' : 'smtp',
             'mail.mailers.smtp.auto_tls' => $encryption !== 'none',
+            'mail.mailers.smtp.require_tls' => $encryption === 'tls',
             'mail.mailers.smtp.username' => $smtp['smtp_username'] ?: null,
             'mail.mailers.smtp.password' => $password,
             'mail.mailers.smtp.timeout' => 15,

@@ -7,7 +7,6 @@ use App\Models\User;
 use App\Providers\AppServiceProvider;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\Mail;
 use Tests\TestCase;
 
 class SmtpSettingsTest extends TestCase
@@ -96,15 +95,31 @@ class SmtpSettingsTest extends TestCase
         $this->assertNotSame('smtp.example.com', config('mail.mailers.smtp.host'));
     }
 
-    public function test_test_email_endpoint_sends(): void
+    public function test_smtp_test_validates_required_fields(): void
     {
-        Mail::fake();
         $user = User::factory()->create();
 
         $this->actingAs($user)
-            ->post(route('admin.settings.smtp.test'), ['test_email' => 'dest@example.com'])
-            ->assertRedirect(route('admin.settings.index', ['tab' => 'smtp']))
-            ->assertSessionHas('status');
+            ->postJson(route('admin.settings.smtp.test'), ['action' => 'send'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['smtp_host', 'smtp_port', 'smtp_from_address', 'test_email']);
+    }
+
+    public function test_smtp_test_reports_unreachable_server_with_friendly_message(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->postJson(route('admin.settings.smtp.test'), [
+                'action' => 'verify',
+                'smtp_host' => '127.0.0.1',
+                'smtp_port' => 1,
+                'smtp_encryption' => 'tls',
+            ])
+            ->assertOk()
+            ->assertJson(['ok' => false])
+            ->assertJsonPath('steps.0.ok', false)
+            ->assertJsonPath('steps.0.detail', 'El servidor rechazó la conexión en ese puerto. Revisá el puerto y el tipo de encriptación.');
     }
 
     public function test_settings_page_renders_smtp_tab(): void
