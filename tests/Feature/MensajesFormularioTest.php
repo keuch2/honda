@@ -180,4 +180,72 @@ class MensajesFormularioTest extends TestCase
         $this->assertSame(1009, MensajeFormulario::count());
         $this->assertSame(1, MensajeFormulario::where('lead_id', 1009)->count());
     }
+
+    public function test_bulk_delete_selected_messages(): void
+    {
+        $user = User::factory()->create();
+        $a = MensajeFormulario::create(['formulario' => 'contacto', 'nombre' => 'Spam 1']);
+        $b = MensajeFormulario::create(['formulario' => 'contacto', 'nombre' => 'Spam 2']);
+        $c = MensajeFormulario::create(['formulario' => 'contacto', 'nombre' => 'Real']);
+
+        $this->actingAs($user)->post(route('admin.mensajes.bulk-destroy'), ['modo' => 'seleccionados', 'ids' => [$a->id, $b->id]])
+            ->assertRedirect()->assertSessionHas('status', '2 mensaje(s) eliminados.');
+
+        $this->assertSame([$c->id], MensajeFormulario::pluck('id')->all());
+    }
+
+    public function test_bulk_delete_requires_a_selection(): void
+    {
+        $user = User::factory()->create();
+        MensajeFormulario::create(['formulario' => 'contacto', 'nombre' => 'Real']);
+
+        $this->actingAs($user)->post(route('admin.mensajes.bulk-destroy'), ['modo' => 'seleccionados'])
+            ->assertSessionHasErrors('ids');
+        $this->assertSame(1, MensajeFormulario::count());
+    }
+
+    public function test_bulk_delete_all_filtered_only_touches_matching_messages(): void
+    {
+        $user = User::factory()->create();
+        MensajeFormulario::create(['formulario' => 'cotizar', 'nombre' => 'Bot', 'email' => 'x@spam.ru']);
+        MensajeFormulario::create(['formulario' => 'cotizar', 'nombre' => 'Bot 2', 'email' => 'y@spam.ru']);
+        MensajeFormulario::create(['formulario' => 'cotizar', 'nombre' => 'Cliente', 'email' => 'c@gmail.com']);
+        MensajeFormulario::create(['formulario' => 'contacto', 'nombre' => 'Otro', 'email' => 'z@spam.ru']);
+
+        $this->actingAs($user)->post(route('admin.mensajes.bulk-destroy'), ['modo' => 'filtrados', 'formulario' => 'cotizar', 'q' => 'spam.ru'])
+            ->assertRedirect(route('admin.mensajes.index', ['formulario' => 'cotizar', 'q' => 'spam.ru']));
+
+        $this->assertEqualsCanonicalizing(['Cliente', 'Otro'], MensajeFormulario::pluck('nombre')->all());
+    }
+
+    public function test_bulk_delete_can_also_remove_linked_leads(): void
+    {
+        $user = User::factory()->create();
+        $lead1 = Lead::create(['nombre' => 'Spam', 'email' => 's@x.com', 'telefono' => '1', 'fuente' => 'cotizar']);
+        $lead2 = Lead::create(['nombre' => 'Spam B', 'email' => 's2@x.com', 'telefono' => '1', 'fuente' => 'cotizar']);
+        $m1 = MensajeFormulario::create(['formulario' => 'cotizar', 'lead_id' => $lead1->id]);
+        $m2 = MensajeFormulario::create(['formulario' => 'cotizar', 'lead_id' => $lead2->id]);
+
+        // Without the option the lead is kept.
+        $this->actingAs($user)->post(route('admin.mensajes.bulk-destroy'), ['modo' => 'seleccionados', 'ids' => [$m1->id]]);
+        $this->assertNotNull(Lead::find($lead1->id));
+
+        $this->actingAs($user)->post(route('admin.mensajes.bulk-destroy'), ['modo' => 'seleccionados', 'ids' => [$m2->id], 'incluir_relacionados' => '1']);
+        $this->assertNull(Lead::find($lead2->id));
+        $this->assertSame(0, MensajeFormulario::count());
+    }
+
+    public function test_list_shows_bulk_controls_and_per_page(): void
+    {
+        $user = User::factory()->create();
+        foreach (range(1, 30) as $i) {
+            MensajeFormulario::create(['formulario' => 'contacto', 'nombre' => "Persona {$i}"]);
+        }
+
+        $this->actingAs($user)->get(route('admin.mensajes.index'))
+            ->assertSee('Eliminar seleccionados')->assertSee('Eliminar los 30 mensajes (todos)')->assertDontSee('Persona 1<', false);
+
+        $this->actingAs($user)->get(route('admin.mensajes.index', ['por_pagina' => 50]))
+            ->assertSee('Persona 1<', false);
+    }
 }

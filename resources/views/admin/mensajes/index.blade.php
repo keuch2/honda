@@ -77,16 +77,54 @@
                         <input type="date" name="hasta" value="{{ $filtros['hasta'] ?? '' }}" class="mt-1 block rounded-md border-gray-300 shadow-sm sm:text-sm">
                     </div>
                     <div>
+                        <label class="block text-xs font-medium text-gray-700">Por página</label>
+                        <select name="por_pagina" class="mt-1 block w-20 rounded-md border-gray-300 shadow-sm sm:text-sm">
+                            @foreach([25, 50, 100, 200] as $n)
+                                <option value="{{ $n }}" @selected((int) ($filtros['por_pagina'] ?? 25) === $n)>{{ $n }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
                         <button type="submit" class="px-4 py-2 bg-gray-600 text-white text-sm rounded hover:bg-gray-700">Filtrar</button>
                         <a href="{{ route('admin.mensajes.index') }}" class="ml-2 text-sm text-gray-500 hover:text-gray-700">Limpiar</a>
                     </div>
                 </form>
             </div>
 
+            <form method="POST" action="{{ route('admin.mensajes.bulk-destroy') }}"
+                  x-data="{ seleccion: [], ids: @js($mensajes->pluck('id')), get todos() { return this.ids.length > 0 && this.seleccion.length === this.ids.length } }">
+                @csrf
+                @foreach($f() as $k => $v)
+                    <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+                @endforeach
+
+                <!-- Acciones en bloque -->
+                <div class="mb-3 flex flex-wrap items-center gap-3 rounded-lg bg-white p-3 shadow-sm">
+                    <span class="text-sm text-gray-700"><span x-text="seleccion.length"></span> seleccionado(s)</span>
+                    <button type="submit" name="modo" value="seleccionados" :disabled="seleccion.length === 0"
+                            onclick="return confirm('¿Eliminar los mensajes seleccionados? No se puede deshacer.')"
+                            class="px-3 py-1.5 bg-red-600 text-white text-xs font-semibold uppercase tracking-widest rounded hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed">
+                        Eliminar seleccionados
+                    </button>
+                    <button type="submit" name="modo" value="filtrados" @disabled($mensajes->total() === 0)
+                            onclick="return confirm('¿Eliminar los {{ $mensajes->total() }} mensajes que coinciden con {{ $f(['por_pagina' => null]) ? 'los filtros actuales' : 'la lista (TODOS los mensajes)' }}? No se puede deshacer.')"
+                            class="px-3 py-1.5 bg-white border border-red-300 text-red-700 text-xs font-semibold uppercase tracking-widest rounded hover:bg-red-50 disabled:opacity-40">
+                        Eliminar los {{ $mensajes->total() }} {{ $f(['por_pagina' => null]) ? 'filtrados' : 'mensajes (todos)' }}
+                    </button>
+                    <label class="flex items-center gap-2 text-xs text-gray-600">
+                        <input type="checkbox" name="incluir_relacionados" value="1" class="rounded border-gray-300 text-red-600">
+                        Eliminar también el lead / consulta de usado asociado (sección Leads)
+                    </label>
+                </div>
+
             <div class="bg-white overflow-x-auto shadow-sm sm:rounded-lg">
                 <table class="min-w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                         <tr>
+                            <th class="px-4 py-3 w-8">
+                                <input type="checkbox" title="Seleccionar todos los de esta página" class="rounded border-gray-300 text-red-600"
+                                       :checked="todos" @change="seleccion = $event.target.checked ? [...ids] : []">
+                            </th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Fecha</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Formulario</th>
                             <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase">Nombre</th>
@@ -98,7 +136,11 @@
                     </thead>
                     <tbody class="divide-y divide-gray-200">
                         @forelse($mensajes as $m)
-                            <tr class="hover:bg-gray-50 cursor-pointer {{ $m->leido_at ? '' : 'bg-yellow-50 font-semibold' }}" onclick="window.location='{{ route('admin.mensajes.show', $m) }}'">
+                            <tr class="hover:bg-gray-50 cursor-pointer {{ $m->leido_at ? '' : 'bg-yellow-50 font-semibold' }}" onclick="window.location='{{ route('admin.mensajes.show', $m) }}'"
+                                :class="seleccion.includes({{ $m->id }}) ? '!bg-red-50' : ''">
+                                <td class="px-4 py-3" onclick="event.stopPropagation()">
+                                    <input type="checkbox" name="ids[]" value="{{ $m->id }}" x-model.number="seleccion" class="rounded border-gray-300 text-red-600">
+                                </td>
                                 <td class="px-4 py-3 text-sm text-gray-700 whitespace-nowrap">{{ $m->created_at->format('d/m/Y H:i') }}</td>
                                 <td class="px-4 py-3 text-sm whitespace-nowrap"><span class="inline-flex rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">{{ $m->etiquetaFormulario() }}</span></td>
                                 <td class="px-4 py-3 text-sm text-gray-900">
@@ -122,12 +164,13 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="7" class="px-4 py-10 text-center text-sm text-gray-500">No hay mensajes con estos filtros.</td>
+                                <td colspan="8" class="px-4 py-10 text-center text-sm text-gray-500">No hay mensajes con estos filtros.</td>
                             </tr>
                         @endforelse
                     </tbody>
                 </table>
             </div>
+            </form>
 
             <div class="mt-4">
                 {{ $mensajes->links() }}

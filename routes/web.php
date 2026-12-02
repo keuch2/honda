@@ -161,6 +161,7 @@ Route::middleware(['web', 'auth'])->prefix('admin')->name('admin.')->group(funct
     Route::get('mensajes', [AdminMensajeFormularioController::class, 'index'])->name('mensajes.index');
     Route::get('mensajes/export', [AdminMensajeFormularioController::class, 'export'])->name('mensajes.export');
     Route::post('mensajes/marcar-leidos', [AdminMensajeFormularioController::class, 'marcarTodosLeidos'])->name('mensajes.marcar-leidos');
+    Route::post('mensajes/eliminar', [AdminMensajeFormularioController::class, 'bulkDestroy'])->name('mensajes.bulk-destroy');
     Route::get('mensajes/{mensaje}', [AdminMensajeFormularioController::class, 'show'])->name('mensajes.show');
     Route::post('mensajes/{mensaje}/no-leido', [AdminMensajeFormularioController::class, 'marcarNoLeido'])->name('mensajes.no-leido');
     Route::delete('mensajes/{mensaje}', [AdminMensajeFormularioController::class, 'destroy'])->name('mensajes.destroy');
