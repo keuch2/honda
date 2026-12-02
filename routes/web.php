@@ -31,7 +31,7 @@ Route::get('/contacto', function () {
     return view('pages.contacto', ['pagina' => \App\Models\Pagina::para('contacto')]);
 })->name('contacto');
 
-Route::post('/contacto', [\App\Http\Controllers\ContactoController::class, 'store'])->name('contacto.submit');
+Route::post('/contacto', [\App\Http\Controllers\ContactoController::class, 'store'])->middleware('recaptcha')->name('contacto.submit');
 
 Route::get('/vicar', function () {
     return view('pages.vicar', ['pagina' => \App\Models\Pagina::para('vicar')]);
@@ -58,18 +58,18 @@ Route::prefix('api')->name('api.')->group(function () {
 Route::get('/modelos', [ModeloPageController::class, 'index'])->name('modelos');
 
 // Formularios globales (Test Drive / Cotizar)
-Route::post('/solicitar-testdrive', [ModeloPageController::class, 'submitTestDrive'])->name('testdrive.submit');
-Route::post('/solicitar-cotizacion', [ModeloPageController::class, 'submitCotizar'])->name('cotizar.submit');
+Route::post('/solicitar-testdrive', [ModeloPageController::class, 'submitTestDrive'])->middleware('recaptcha')->name('testdrive.submit');
+Route::post('/solicitar-cotizacion', [ModeloPageController::class, 'submitCotizar'])->middleware('recaptcha')->name('cotizar.submit');
 
 // Landing Pages para campañas
 Route::get('/landing/{landingPage}', [ModeloPageController::class, 'landing'])->name('landing.show');
-Route::post('/landing/{landingPage}', [ModeloPageController::class, 'submitLanding'])->name('landing.submit');
+Route::post('/landing/{landingPage}', [ModeloPageController::class, 'submitLanding'])->middleware('recaptcha')->name('landing.submit');
 
 // Usados
 Route::get('/usados', [UsadoController::class, 'index'])->name('usados.index');
 Route::get('/usados/{usado}', [UsadoController::class, 'show'])->name('usados.show');
-Route::post('/usados/{usado}/contacto', [UsadoContactController::class, 'store'])->name('usados.contact');
-Route::post('/usados/contacto', [UsadoContactController::class, 'store'])->name('usados.contact.general');
+Route::post('/usados/{usado}/contacto', [UsadoContactController::class, 'store'])->middleware('recaptcha')->name('usados.contact');
+Route::post('/usados/contacto', [UsadoContactController::class, 'store'])->middleware('recaptcha')->name('usados.contact.general');
 
 Route::get('/dashboard', function () {
     return view('dashboard');
@@ -211,6 +211,8 @@ Route::middleware(['web', 'auth'])->prefix('admin')->name('admin.')->group(funct
     Route::post('settings/integrations', [AdminSettingsController::class, 'updateIntegrations'])->name('settings.integrations');
     Route::post('settings/smtp', [AdminSettingsController::class, 'updateSmtp'])->name('settings.smtp');
     Route::post('settings/smtp/test', [AdminSettingsController::class, 'testSmtp'])->name('settings.smtp.test');
+    Route::post('settings/recaptcha', [AdminSettingsController::class, 'updateRecaptcha'])->name('settings.recaptcha');
+    Route::post('settings/recaptcha/test', [AdminSettingsController::class, 'testRecaptcha'])->name('settings.recaptcha.test');
 
     // Planify logs
     Route::get('planify-logs', [App\Http\Controllers\Admin\PlanifyLogController::class, 'index'])->name('planify-logs.index');

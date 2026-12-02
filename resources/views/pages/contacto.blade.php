@@ -159,6 +159,8 @@
                             <textarea id="mensaje" name="mensaje" rows="5" required style="width: 100%; padding: 12px; border: 2px solid #ddd; border-radius: 4px; font-size: 15px; resize: vertical;">{{ old('mensaje') }}</textarea>
                         </div>
                         
+                        <x-recaptcha action="contacto" />
+
                         <button type="submit" class="btn btn-red" style="width: 100%; padding: 14px; font-size: 16px; font-weight: 700;">Enviar Mensaje</button>
                     </form>
                 </div>

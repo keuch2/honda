@@ -28,6 +28,7 @@
                         <button @click="tab = 'forms'" :class="tab === 'forms' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Formularios</button>
                         <button @click="tab = 'whatsapp'" :class="tab === 'whatsapp' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">WhatsApp</button>
                         <button @click="tab = 'smtp'" :class="tab === 'smtp' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">SMTP</button>
+                        <button @click="tab = 'recaptcha'" :class="tab === 'recaptcha' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Anti-spam</button>
                         <button @click="tab = 'integrations'" :class="tab === 'integrations' ? 'border-indigo-500 text-indigo-600' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'" class="whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm">Integraciones</button>
                     </nav>
                 </div>
@@ -286,6 +287,146 @@
                                         this.result = { ok: false, steps: [{ ok: false, label: 'Error', detail: 'No se pudo contactar al servidor: ' + e.message }] };
                                     } finally {
                                         this.loading = false;
+                                    }
+                                },
+                            };
+                        }
+                    </script>
+                </div>
+
+                <!-- Anti-spam (Google reCAPTCHA) -->
+                @php
+                    $rcSecretGuardada = ($allSettings['recaptcha_secret_key']->value ?? '') !== '';
+                @endphp
+                <div x-show="tab === 'recaptcha'">
+                    <form action="{{ route('admin.settings.recaptcha') }}" method="POST"
+                          x-data="recaptchaTester('{{ route('admin.settings.recaptcha.test') }}', @js($s('recaptcha_version', 'v3')))">
+                        @csrf
+                        <div class="bg-white shadow-sm sm:rounded-lg p-6 space-y-6">
+                            <div>
+                                <h3 class="text-lg font-medium text-gray-900">Google reCAPTCHA</h3>
+                                <p class="text-sm text-gray-500">Protege los formularios del sitio (Contacto, Test Drive, Cotización y Landing pages) contra envíos automáticos de spam.
+                                    Las claves se crean en <a href="https://www.google.com/recaptcha/admin/create" target="_blank" class="text-indigo-600 hover:underline">google.com/recaptcha/admin</a>, agregando el dominio <strong>{{ parse_url(config('app.url'), PHP_URL_HOST) }}</strong>. El tipo de clave debe coincidir con la versión elegida.</p>
+                            </div>
+
+                            @if($errors->has('recaptcha_site_key') || $errors->has('recaptcha_secret_key') || $errors->has('recaptcha_min_score'))
+                                <div class="rounded-md bg-red-50 p-4 text-sm text-red-700">
+                                    @foreach(['recaptcha_site_key', 'recaptcha_secret_key', 'recaptcha_min_score'] as $k)
+                                        @error($k)<p>{{ $message }}</p>@enderror
+                                    @endforeach
+                                </div>
+                            @endif
+
+                            <label class="flex items-center gap-2">
+                                <input type="checkbox" name="recaptcha_enabled" value="1" class="rounded border-gray-300" {{ $s('recaptcha_enabled') === '1' ? 'checked' : '' }}>
+                                <span class="text-sm font-medium text-gray-700">Proteger los formularios con reCAPTCHA</span>
+                            </label>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Versión</label>
+                                    <select name="recaptcha_version" x-model="version" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm">
+                                        <option value="v3">v3 — invisible, por puntaje (recomendado)</option>
+                                        <option value="v2">v2 — casilla "No soy un robot"</option>
+                                    </select>
+                                </div>
+                                <div x-show="version === 'v3'">
+                                    <label class="block text-sm font-medium text-gray-700">Puntaje mínimo (0 a 1)</label>
+                                    <input type="number" step="0.1" min="0" max="1" name="recaptcha_min_score" value="{{ $s('recaptcha_min_score', '0.5') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm">
+                                    <p class="mt-1 text-xs text-gray-500">Google puntúa cada envío de 0 (bot) a 1 (persona). Se rechaza lo que esté por debajo. 0.5 es el valor recomendado.</p>
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Clave del sitio (site key)</label>
+                                    <input type="text" name="recaptcha_site_key" x-ref="siteKey" value="{{ $s('recaptcha_site_key') }}" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm font-mono" autocomplete="off">
+                                </div>
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700">Clave secreta (secret key)</label>
+                                    <input type="password" name="recaptcha_secret_key" x-ref="secretKey" value="" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm sm:text-sm font-mono" autocomplete="new-password"
+                                           placeholder="{{ $rcSecretGuardada ? '•••••••• (guardada — dejar vacío para mantener)' : '' }}">
+                                </div>
+                            </div>
+
+                            <!-- Prueba -->
+                            <div class="rounded-md border border-gray-200 bg-gray-50 p-4 space-y-3">
+                                <div>
+                                    <h4 class="text-sm font-semibold text-gray-900">Probar las claves</h4>
+                                    <p class="text-xs text-gray-500">Pide un token a Google con la clave del sitio y lo verifica con la clave secreta (la escrita, o la guardada si está vacía). No hace falta guardar antes.</p>
+                                </div>
+                                <div x-ref="widget" x-show="version === 'v2'"></div>
+                                <button type="button" @click="probar()" :disabled="cargando" class="px-4 py-2 bg-white border border-gray-300 text-gray-800 text-sm rounded hover:bg-gray-100 font-semibold disabled:opacity-50">
+                                    Probar claves
+                                </button>
+                                <p x-show="cargando" x-cloak class="text-sm text-gray-600">Verificando…</p>
+                                <div x-show="resultado" x-cloak class="rounded-md p-3 text-sm" :class="resultado && resultado.ok ? 'bg-green-50 text-green-800' : 'bg-red-50 text-red-800'">
+                                    <p class="font-semibold" x-text="resultado ? resultado.mensaje : ''"></p>
+                                    <p class="text-xs mt-1" x-show="resultado && resultado.detalle" x-text="resultado ? resultado.detalle : ''"></p>
+                                </div>
+                            </div>
+
+                            <div class="flex justify-end">
+                                <button type="submit" class="px-4 py-2 bg-red-600 text-white text-sm rounded hover:bg-red-700 font-semibold uppercase tracking-widest">Guardar</button>
+                            </div>
+                        </div>
+                    </form>
+                    <script>
+                        function recaptchaTester(url, version) {
+                            return {
+                                url, version, cargando: false, resultado: null, cargadoCon: null, widgetId: null,
+                                cargarScript(key) {
+                                    // Google's script binds to one key/mode per page load.
+                                    const modo = this.version + ':' + key;
+                                    if (this.cargadoCon && this.cargadoCon !== modo) {
+                                        return Promise.reject(new Error('Cambiaste la clave o la versión: guardá y recargá la página para volver a probar.'));
+                                    }
+                                    if (this.cargadoCon) return Promise.resolve();
+                                    this.cargadoCon = modo;
+                                    return new Promise((resolve, reject) => {
+                                        window.__rcOnload = () => resolve();
+                                        const s = document.createElement('script');
+                                        s.src = 'https://www.google.com/recaptcha/api.js?onload=__rcOnload&hl=es&render=' + (this.version === 'v3' ? encodeURIComponent(key) : 'explicit');
+                                        s.onerror = () => reject(new Error('No se pudo cargar el script de Google.'));
+                                        document.head.appendChild(s);
+                                    });
+                                },
+                                async token(key) {
+                                    await this.cargarScript(key);
+                                    if (this.version === 'v3') {
+                                        const limite = new Promise((_, reject) => setTimeout(() => reject(new Error('Google no respondió. Revisá que la clave del sitio sea de tipo v3 y que el dominio esté autorizado en la consola de reCAPTCHA.')), 10000));
+                                        return await Promise.race([new Promise((ok, err) => grecaptcha.ready(() => grecaptcha.execute(key, { action: 'admin_prueba' }).then(ok, err))), limite]);
+                                    }
+                                    if (this.widgetId === null) {
+                                        this.widgetId = grecaptcha.render(this.$refs.widget, { sitekey: key });
+                                        throw new Error('Marcá la casilla "No soy un robot" y volvé a presionar "Probar claves".');
+                                    }
+                                    const t = grecaptcha.getResponse(this.widgetId);
+                                    if (!t) throw new Error('Marcá la casilla "No soy un robot" y volvé a presionar "Probar claves".');
+                                    return t;
+                                },
+                                async probar() {
+                                    const key = this.$refs.siteKey.value.trim();
+                                    this.resultado = null;
+                                    if (!key) { this.resultado = { ok: false, mensaje: 'Cargá la clave del sitio.' }; return; }
+                                    this.cargando = true;
+                                    try {
+                                        let t;
+                                        try {
+                                            t = await this.token(key);
+                                        } catch (e) {
+                                            this.resultado = { ok: false, mensaje: e.message || 'Google rechazó la clave del sitio (¿dominio no autorizado o tipo de clave distinto a la versión?).' };
+                                            return;
+                                        }
+                                        const data = new FormData(this.$root);
+                                        data.set('token', t);
+                                        const res = await fetch(this.url, { method: 'POST', headers: { 'Accept': 'application/json' }, body: data });
+                                        const json = await res.json().catch(() => null);
+                                        if (res.status === 422 && json && json.errors) {
+                                            this.resultado = { ok: false, mensaje: Object.values(json.errors).flat().join(' ') };
+                                        } else {
+                                            this.resultado = json || { ok: false, mensaje: 'Error del servidor (' + res.status + ').' };
+                                        }
+                                        if (this.version === 'v2' && this.widgetId !== null) grecaptcha.reset(this.widgetId);
+                                    } finally {
+                                        this.cargando = false;
                                     }
                                 },
                             };

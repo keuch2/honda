@@ -125,6 +125,7 @@
                     </div>
                 @endif
             @endforeach
+            <x-recaptcha action="testdrive" />
             <button type="submit" class="btn btn-red btn-block">Enviar Solicitud</button>
         </form>
     </div>
@@ -172,6 +173,7 @@
                     </div>
                 @endif
             @endforeach
+            <x-recaptcha action="cotizar" />
             <button type="submit" class="btn btn-red btn-block">Enviar Solicitud</button>
         </form>
     </div>

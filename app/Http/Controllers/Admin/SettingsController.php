@@ -263,6 +263,79 @@ class SettingsController extends Controller
             ->with('status', 'Configuración SMTP actualizada.');
     }
 
+    public function updateRecaptcha(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'recaptcha_version' => ['required', 'in:v2,v3'],
+            'recaptcha_site_key' => ['nullable', 'string', 'max:255', 'required_if:recaptcha_enabled,1'],
+            'recaptcha_secret_key' => ['nullable', 'string', 'max:255'],
+            'recaptcha_min_score' => ['nullable', 'numeric', 'between:0,1'],
+        ], [
+            'recaptcha_site_key.required_if' => 'Para activar reCAPTCHA cargá la clave del sitio.',
+        ]);
+
+        $secretGuardada = SiteSetting::where('key', 'recaptcha_secret_key')->value('value');
+        if ($request->boolean('recaptcha_enabled') && blank($data['recaptcha_secret_key'] ?? null) && blank($secretGuardada)) {
+            return back()->withInput()->withErrors(['recaptcha_secret_key' => 'Para activar reCAPTCHA cargá la clave secreta.']);
+        }
+
+        $fields = [
+            'recaptcha_enabled' => ['Proteger formularios con reCAPTCHA', 'boolean', $request->boolean('recaptcha_enabled') ? '1' : '0'],
+            'recaptcha_version' => ['Versión de reCAPTCHA', 'text', $data['recaptcha_version']],
+            'recaptcha_site_key' => ['Clave del sitio reCAPTCHA', 'text', trim($data['recaptcha_site_key'] ?? '')],
+            'recaptcha_min_score' => ['Puntaje mínimo reCAPTCHA v3', 'text', (string) ($data['recaptcha_min_score'] ?? '0.5')],
+        ];
+        if (filled($data['recaptcha_secret_key'] ?? null)) {
+            $fields['recaptcha_secret_key'] = ['Clave secreta reCAPTCHA', 'password', Crypt::encryptString(trim($data['recaptcha_secret_key']))];
+        }
+
+        foreach ($fields as $key => [$label, $type, $value]) {
+            SiteSetting::updateOrCreate(['key' => $key], ['group' => 'recaptcha', 'value' => $value, 'type' => $type, 'label' => $label]);
+        }
+
+        SiteSetting::clearGroupCache('recaptcha');
+
+        return redirect()->route('admin.settings.index', ['tab' => 'recaptcha'])
+            ->with('status', 'Configuración anti-spam actualizada.');
+    }
+
+    /** Verify a token obtained in the admin page with the typed (or saved) keys. */
+    public function testRecaptcha(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'recaptcha_version' => ['required', 'in:v2,v3'],
+            'recaptcha_site_key' => ['required', 'string'],
+            'recaptcha_secret_key' => ['nullable', 'string'],
+            'recaptcha_min_score' => ['nullable', 'numeric', 'between:0,1'],
+            'token' => ['required', 'string'],
+        ], ['token.required' => 'No se obtuvo respuesta de Google con esa clave del sitio.']);
+
+        $secret = filled($data['recaptcha_secret_key'] ?? null)
+            ? trim($data['recaptcha_secret_key'])
+            : \App\Services\Recaptcha::config()['secret_key'];
+
+        if ($secret === '') {
+            return response()->json(['ok' => false, 'mensaje' => 'Falta la clave secreta.']);
+        }
+
+        $r = \App\Services\Recaptcha::verificar($data['token'], $request->ip(), [
+            'version' => $data['recaptcha_version'],
+            'secret_key' => $secret,
+            'min_score' => (float) ($data['recaptcha_min_score'] ?? 0.5),
+        ]);
+
+        $detalle = array_filter([
+            $r['hostname'] ? "Dominio: {$r['hostname']}" : null,
+            $r['score'] !== null ? "Puntaje: {$r['score']}" : null,
+        ]);
+
+        return response()->json([
+            'ok' => $r['ok'],
+            'mensaje' => $r['ok'] ? 'Las claves funcionan correctamente.' : $r['error'],
+            'detalle' => implode(' · ', $detalle),
+        ]);
+    }
+
     /**
      * Test the SMTP values currently typed in the form (not necessarily saved):
      * action=verify connects, negotiates TLS and authenticates without sending;

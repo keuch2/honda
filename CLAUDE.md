@@ -70,7 +70,9 @@ Every public form must log to `mensajes_formulario` (`MensajeFormulario`, admin 
 - `ModeloPageController` — landing / test-drive / cotizar; also creates a `Lead` and calls `PlanifyService::sendLead()` (Planify CRM; mapping, URL and per-form flags in `SiteSetting`, results in `PlanifyLog`).
 - `UsadoContactController` — used-car inquiries; also creates `UsadoInquiry`; emails `config/usados.php` recipients.
 
-When adding a new form, call the recorder and add its key to `MensajeFormulario::FORMULARIOS`.
+When adding a new form, call the recorder, add its key to `MensajeFormulario::FORMULARIOS`, put `<x-recaptcha action="..." />` inside the `<form>`, and add `->middleware('recaptcha')` to its POST route.
+
+**Anti-spam (Google reCAPTCHA v2/v3)** is configured in Admin > Configuración > Anti-spam (`SiteSetting` group `recaptcha`, secret encrypted) and read via `App\Services\Recaptcha`. The `recaptcha` middleware (`VerifyRecaptcha`) is a no-op while disabled, rejects failed/low-score submissions (JSON 422 for AJAX modals, redirect with `recaptcha` error otherwise), and lets submissions through if Google is unreachable. For v3, `partials/recaptcha-script.blade.php` intercepts the submit of any form containing `input[data-recaptcha-v3]`, fetches a token, then re-submits so the form's own handlers (e.g. AJAX modals in `public/assets/js/script.js`) still run.
 
 ### Media URLs
 

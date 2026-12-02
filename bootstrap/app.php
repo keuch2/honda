@@ -21,6 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Confiar en proxies de Cloudflare para detectar HTTPS
         $middleware->trustProxies(at: '*');
+
+        $middleware->alias([
+            'recaptcha' => \App\Http\Middleware\VerifyRecaptcha::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->renderable(function (PostTooLargeException $e) {

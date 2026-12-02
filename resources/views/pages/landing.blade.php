@@ -213,6 +213,7 @@
                         <input type="text" id="ciudad" name="ciudad" value="{{ old('ciudad') }}" required placeholder="Tu ciudad">
                     </div>
 
+                    <x-recaptcha action="landing" />
                     <button type="submit" class="btn-submit">Solicitar Información</button>
                 </form>
             </div>

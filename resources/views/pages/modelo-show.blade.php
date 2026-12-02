@@ -210,6 +210,7 @@
                         @endforeach
                         </div>
 
+                        <x-recaptcha action="landing" />
                         <button type="submit" class="lp-btn-submit">Solicitar Cotización</button>
                     </form>
                 </div>

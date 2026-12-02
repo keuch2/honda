@@ -803,7 +803,15 @@ document.addEventListener('DOMContentLoaded', function() {
                 headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
                 body: new FormData(form),
             })
-            .then(function(r){ return r.json(); })
+            .then(function(r){
+                return r.json().catch(function(){ return {}; }).then(function(data){
+                    if (!r.ok) {
+                        var errores = data.errors ? Object.keys(data.errors).map(function(k){ return data.errors[k][0]; }) : [];
+                        throw new Error(errores.length ? errores.join('\n') : (data.message || 'Error al enviar. Intentá de nuevo.'));
+                    }
+                    return data;
+                });
+            })
             .then(function(data){
                 // Fire Google Ads conversion if on landing page
                 if (window._landingConversionLabel && window._landingGoogleAdsId && typeof gtag === 'function') {
@@ -816,8 +824,11 @@ document.addEventListener('DOMContentLoaded', function() {
                 document.body.style.overflow = 'auto';
                 form.reset();
             })
-            .catch(function(){ alert('Error al enviar. Intentá de nuevo.'); })
-            .finally(function(){ if (btn) { btn.textContent = origText; btn.disabled = false; } });
+            .catch(function(err){ alert(err && err.message ? err.message : 'Error al enviar. Intentá de nuevo.'); })
+            .finally(function(){
+                if (btn) { btn.textContent = origText; btn.disabled = false; }
+                form.dispatchEvent(new CustomEvent('honda:form-sent', { bubbles: true }));
+            });
         });
     });
 

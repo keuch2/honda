@@ -128,6 +128,7 @@
     @stack('modals')
 
     <script src="{{ asset('assets/js/script.js') }}?v={{ filemtime(public_path('assets/js/script.js')) }}"></script>
+    @include('partials.recaptcha-script')
     @stack('scripts')
 </body>
 </html>
