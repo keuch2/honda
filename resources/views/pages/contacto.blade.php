@@ -19,11 +19,17 @@
     }
 </style>
 
+{{-- Contenido editable desde Admin > Sitio > Páginas > Contacto (App\Models\Pagina) --}}
+@php
+    $heroImg = $pagina->imagenUrl('hero_imagen');
+    $telefonoLink = '+'.preg_replace('/\D/', '', (string) $pagina->valor('telefono'));
+    $email = $pagina->valor('email');
+@endphp
 <!-- Hero Contacto -->
-<section class="page-hero" style="background: linear-gradient(135deg, #1a1a1a 0%, #333 100%); padding: 100px 0 60px; text-align: center; margin-top: 0px;">
+<section class="page-hero" style="background: {{ $heroImg ? "linear-gradient(rgba(0,0,0,.55), rgba(0,0,0,.55)), url('{$heroImg}') center / cover no-repeat" : 'linear-gradient(135deg, #1a1a1a 0%, #333 100%)' }}; padding: 100px 0 60px; text-align: center; margin-top: 0px;">
     <div class="container">
-        <h1 style="font-size: 56px; font-weight: 800; color: white; margin-bottom: 20px;">Contacto</h1>
-        <p style="font-size: 20px; color: #ccc;">Estamos para ayudarte. Contactanos por cualquier consulta.</p>
+        <h1 style="font-size: 56px; font-weight: 800; color: white; margin-bottom: 20px;">{{ $pagina->valor('hero_titulo') }}</h1>
+        <p style="font-size: 20px; color: #ccc;">{{ $pagina->valor('hero_subtitulo') }}</p>
     </div>
 </section>
 
@@ -33,7 +39,7 @@
         <div class="contacto-grid">
             <!-- Columna Izquierda: Información Casa Central -->
             <div>
-                <h2 style="font-size: 32px; font-weight: 800; margin-bottom: 30px; color: #333;">Casa Central</h2>
+                <h2 style="font-size: 32px; font-weight: 800; margin-bottom: 30px; color: #333;">{{ $pagina->valor('central_titulo') }}</h2>
                 
                 <div style="margin-bottom: 30px;">
                     <div style="display: flex; align-items: start; margin-bottom: 25px;">
@@ -42,7 +48,7 @@
                         </div>
                         <div style="margin-left: 20px;">
                             <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Dirección</h3>
-                            <p style="color: #666; line-height: 1.6; margin: 0;">Avda. Eusebio Ayala esq. Camilo Recalde<br>Asunción, Paraguay</p>
+                            <p style="color: #666; line-height: 1.6; margin: 0;">{!! nl2br(e($pagina->valor('direccion'))) !!}</p>
                         </div>
                     </div>
                     
@@ -52,8 +58,8 @@
                         </div>
                         <div style="margin-left: 20px;">
                             <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Teléfono</h3>
-                            <p style="color: #666; margin: 0;">(+59521) 728 5717</p>
-                            <a href="tel:+595217285717" style="color: var(--honda-red); text-decoration: none; font-weight: 600; font-size: 14px;">Llamar ahora →</a>
+                            <p style="color: #666; margin: 0;">{{ $pagina->valor('telefono') }}</p>
+                            <a href="tel:{{ $telefonoLink }}" style="color: var(--honda-red); text-decoration: none; font-weight: 600; font-size: 14px;">Llamar ahora →</a>
                         </div>
                     </div>
                     
@@ -63,8 +69,8 @@
                         </div>
                         <div style="margin-left: 20px;">
                             <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Email</h3>
-                            <p style="color: #666; margin: 0;">contacto@honda.com.py</p>
-                            <a href="mailto:info@honda.com.py" style="color: var(--honda-red); text-decoration: none; font-weight: 600; font-size: 14px;">Enviar email →</a>
+                            <p style="color: #666; margin: 0;">{{ $email }}</p>
+                            <a href="mailto:{{ $email }}" style="color: var(--honda-red); text-decoration: none; font-weight: 600; font-size: 14px;">Enviar email →</a>
                         </div>
                     </div>
                     
@@ -73,17 +79,18 @@
                             <i class="fas fa-clock" style="font-size: 24px; color: white;"></i>
                         </div>
                         <div style="margin-left: 20px;">
-                            <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Horario Ventas</h3>
+                            <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">{{ $pagina->valor('horario_ventas_titulo') }}</h3>
                             <p style="color: #666; line-height: 1.8; margin: 0 0 20px 0;">
-                                <strong>Lunes a Viernes:</strong> 8:00 - 18:00<br>
-                                <strong>Sábados:</strong> 8:00 - 12:00<br>
-                                <strong>Domingos:</strong> Cerrado
+                                @foreach($pagina->lineas('horario_ventas') as [$dia, $horas])
+                                    @if($dia)<strong>{{ $dia }}:</strong> @endif{{ $horas }}@unless($loop->last)<br>@endunless
+                                @endforeach
                             </p>
                             
-                            <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">Horario Servicios y Repuestos</h3>
+                            <h3 style="font-size: 18px; font-weight: 700; margin-bottom: 8px;">{{ $pagina->valor('horario_servicios_titulo') }}</h3>
                             <p style="color: #666; line-height: 1.8; margin: 0;">
-                                <strong>Lunes a Viernes:</strong> 07:20 – 17:00<br>
-                                <strong>Sábado:</strong> 07:20 – 12:00
+                                @foreach($pagina->lineas('horario_servicios') as [$dia, $horas])
+                                    @if($dia)<strong>{{ $dia }}:</strong> @endif{{ $horas }}@unless($loop->last)<br>@endunless
+                                @endforeach
                             </p>
                         </div>
                     </div>
@@ -93,8 +100,8 @@
             <!-- Columna Derecha: Formulario -->
             <div>
                 <div style="background: #f9f9f9; padding: 40px; border-radius: 8px;">
-                    <h2 style="font-size: 28px; font-weight: 800; margin-bottom: 10px; color: #333;">Formulario de Contacto</h2>
-                    <p style="color: #666; margin-bottom: 30px;">Completá el formulario y te responderemos a la brevedad</p>
+                    <h2 style="font-size: 28px; font-weight: 800; margin-bottom: 10px; color: #333;">{{ $pagina->valor('form_titulo') }}</h2>
+                    <p style="color: #666; margin-bottom: 30px;">{{ $pagina->valor('form_subtitulo') }}</p>
                     
                     @if(session('success'))
                         <div style="background: #d4edda; border: 1px solid #c3e6cb; color: #155724; padding: 15px 20px; border-radius: 4px; margin-bottom: 20px;">

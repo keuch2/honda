@@ -6,6 +6,7 @@ use App\Http\Controllers\Admin\LeadController as AdminLeadController;
 use App\Http\Controllers\Admin\ModeloController as AdminModeloController;
 use App\Http\Controllers\Admin\NoticiaController as AdminNoticiaController;
 use App\Http\Controllers\Admin\OfertaController as AdminOfertaController;
+use App\Http\Controllers\Admin\PaginaController as AdminPaginaController;
 use App\Http\Controllers\Admin\SettingsController as AdminSettingsController;
 use App\Http\Controllers\Admin\UbicacionController as AdminUbicacionController;
 use App\Http\Controllers\Admin\UsadoController as AdminUsadoController;
@@ -26,7 +27,7 @@ Route::get('/', function () {
 
 // Páginas estáticas
 Route::get('/contacto', function () {
-    return view('pages.contacto');
+    return view('pages.contacto', ['pagina' => \App\Models\Pagina::para('contacto')]);
 })->name('contacto');
 
 Route::post('/contacto', function () {
@@ -35,7 +36,7 @@ Route::post('/contacto', function () {
 })->name('contacto.submit');
 
 Route::get('/vicar', function () {
-    return view('pages.vicar');
+    return view('pages.vicar', ['pagina' => \App\Models\Pagina::para('vicar')]);
 })->name('vicar');
 
 Route::get('/noticias', [NoticiaController::class, 'index'])->name('noticias');
@@ -174,6 +175,10 @@ Route::middleware(['web', 'auth'])->prefix('admin')->name('admin.')->group(funct
     Route::delete('ubicaciones/{ubicacion}', [AdminUbicacionController::class, 'destroy'])->name('ubicaciones.destroy');
 
     // Ofertas y Campañas
+    Route::get('paginas', [AdminPaginaController::class, 'index'])->name('paginas.index');
+    Route::get('paginas/{slug}/edit', [AdminPaginaController::class, 'edit'])->name('paginas.edit');
+    Route::put('paginas/{slug}', [AdminPaginaController::class, 'update'])->name('paginas.update');
+
     Route::get('homepage', [AdminHomepageSlideController::class, 'index'])->name('homepage.index');
     Route::get('homepage/create', [AdminHomepageSlideController::class, 'create'])->name('homepage.create');
     Route::post('homepage', [AdminHomepageSlideController::class, 'store'])->name('homepage.store');
