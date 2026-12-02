@@ -19,13 +19,13 @@
                 <ul>
                     <li><a href="{{ url('/modelos') }}">MODELOS</a></li>
                     <li class="menu-item-has-dropdown">
-                        <a href="{{ url('/posventa') }}">POSTVENTA</a>
+                        <a href="https://mygarage.vicar.com.py/mygarage/" target="_blank" rel="noopener noreferrer">POSTVENTA</a>
                         <ul class="dropdown-menu">
-                            <li>
-                                <a href="https://www.cloudactivereception.com/appointment/es/vicar" target="_blank" rel="noopener noreferrer">
-                                    Agendar Turno
-                                </a>
-                            </li>
+                            <li><a href="https://mygarage.vicar.com.py/mygarage/" target="_blank" rel="noopener noreferrer">Servicios para propietarios</a></li>
+                            <li><a href="https://www.cloudactivereception.com/appointment/es/vicar" target="_blank" rel="noopener noreferrer">Agendamiento de servicios</a></li>
+                            <li><a href="https://mygarage.vicar.com.py/mygarage/#catalogo" target="_blank" rel="noopener noreferrer">Consulta de precios de mantenimientos</a></li>
+                            <li><a href="https://mygarage.vicar.com.py/mygarage/#recall" target="_blank" rel="noopener noreferrer">Campañas de Servicios - Recall</a></li>
+                            <li><a href="https://mygarage.vicar.com.py/mygarage/#red" target="_blank" rel="noopener noreferrer">Red de Servicios</a></li>
                         </ul>
                     </li>
                     <li><a href="{{ url('/red-ventas') }}">RED DE VENTAS</a></li>

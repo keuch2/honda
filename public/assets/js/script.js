@@ -368,7 +368,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 
                 // Toggle este dropdown
                 if (!isActive) {
-                    dropdown.style.maxHeight = '200px';
+                    dropdown.style.maxHeight = dropdown.scrollHeight + 'px';
                     item.classList.add('dropdown-active');
                 } else {
                     dropdown.style.maxHeight = '0';
