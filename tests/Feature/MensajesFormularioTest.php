@@ -164,4 +164,20 @@ class MensajesFormularioTest extends TestCase
         $usado = MensajeFormulario::where('formulario', 'usado')->sole();
         $this->assertSame('Honda Fit 2018', $usado->modelo);
     }
+
+    public function test_migration_rerun_on_existing_table_imports_in_batches_without_duplicates(): void
+    {
+        $now = now();
+        foreach (array_chunk(range(1, 1009), 40) as $ids) {
+            DB::table('leads')->insert(array_map(fn ($i) => ['nombre' => "Lead {$i}", 'email' => "l{$i}@x.com", 'telefono' => '1', 'fuente' => 'cotizar', 'created_at' => $now, 'updated_at' => $now], $ids));
+        }
+        // Like production: table exists and a new submission was already recorded for lead 1009.
+        MensajeFormulario::create(['formulario' => 'cotizar', 'nombre' => 'Lead 1009', 'lead_id' => 1009]);
+
+        $migration = require database_path('migrations/2026_12_02_000002_create_mensajes_formulario_table.php');
+        $migration->up();
+
+        $this->assertSame(1009, MensajeFormulario::count());
+        $this->assertSame(1, MensajeFormulario::where('lead_id', 1009)->count());
+    }
 }

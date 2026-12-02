@@ -12,29 +12,32 @@ return new class extends Migration
         // Registro unificado de TODOS los envíos de formularios del sitio
         // (contacto, test drive, cotizar, landing, usados). `datos` guarda
         // todos los campos tal como se enviaron (los formularios son configurables).
-        Schema::create('mensajes_formulario', function (Blueprint $table) {
-            $table->id();
-            $table->string('formulario', 50)->index();
-            $table->string('nombre')->nullable();
-            $table->string('email')->nullable();
-            $table->string('telefono', 60)->nullable();
-            $table->string('modelo')->nullable();
-            $table->text('mensaje')->nullable();
-            $table->json('datos')->nullable();
-            $table->string('origen_url', 500)->nullable();
-            $table->foreignId('landing_page_id')->nullable()->index();
-            $table->foreignId('lead_id')->nullable()->index();
-            $table->foreignId('usado_inquiry_id')->nullable()->index();
-            $table->string('ip_address', 45)->nullable();
-            $table->string('user_agent')->nullable();
-            // null = no se intentó (sin destinatario / importado); true = enviado; false = falló
-            $table->boolean('email_enviado')->nullable();
-            $table->string('email_destino')->nullable();
-            $table->text('email_error')->nullable();
-            $table->timestamp('leido_at')->nullable()->index();
-            $table->timestamps();
-            $table->index('created_at');
-        });
+        // hasTable: a first production run created the table but failed on the import.
+        if (! Schema::hasTable('mensajes_formulario')) {
+            Schema::create('mensajes_formulario', function (Blueprint $table) {
+                $table->id();
+                $table->string('formulario', 50)->index();
+                $table->string('nombre')->nullable();
+                $table->string('email')->nullable();
+                $table->string('telefono', 60)->nullable();
+                $table->string('modelo')->nullable();
+                $table->text('mensaje')->nullable();
+                $table->json('datos')->nullable();
+                $table->string('origen_url', 500)->nullable();
+                $table->foreignId('landing_page_id')->nullable()->index();
+                $table->foreignId('lead_id')->nullable()->index();
+                $table->foreignId('usado_inquiry_id')->nullable()->index();
+                $table->string('ip_address', 45)->nullable();
+                $table->string('user_agent')->nullable();
+                // null = no se intentó (sin destinatario / importado); true = enviado; false = falló
+                $table->boolean('email_enviado')->nullable();
+                $table->string('email_destino')->nullable();
+                $table->text('email_error')->nullable();
+                $table->timestamp('leido_at')->nullable()->index();
+                $table->timestamps();
+                $table->index('created_at');
+            });
+        }
 
         $this->importarHistorial();
     }
@@ -42,8 +45,10 @@ return new class extends Migration
     private function importarHistorial(): void
     {
         if (Schema::hasTable('leads')) {
-            DB::table('leads')->orderBy('id')->chunk(500, function ($leads) {
-                DB::table('mensajes_formulario')->insert($leads->map(fn ($l) => [
+            $yaRegistrados = DB::table('mensajes_formulario')->whereNotNull('lead_id')->pluck('lead_id')->flip();
+
+            DB::table('leads')->orderBy('id')->chunk(500, function ($leads) use ($yaRegistrados) {
+                $filas = $leads->reject(fn ($l) => isset($yaRegistrados[$l->id]))->map(fn ($l) => [
                     'formulario' => $l->fuente ?: 'landing',
                     'nombre' => $l->nombre,
                     'email' => $l->email,
@@ -69,15 +74,20 @@ return new class extends Migration
                     'leido_at' => $l->created_at,
                     'created_at' => $l->created_at,
                     'updated_at' => $l->updated_at,
-                ])->all());
+                ]);
+
+                $this->insertar($filas->all());
             });
         }
 
         if (Schema::hasTable('usado_inquiries')) {
-            DB::table('usado_inquiries')->orderBy('id')->chunk(500, function ($rows) {
+            $yaRegistrados = DB::table('mensajes_formulario')->whereNotNull('usado_inquiry_id')->pluck('usado_inquiry_id')->flip();
+
+            DB::table('usado_inquiries')->orderBy('id')->chunk(500, function ($rows) use ($yaRegistrados) {
+                $rows = $rows->reject(fn ($r) => isset($yaRegistrados[$r->id]));
                 $usados = DB::table('usados')->whereIn('id', $rows->pluck('usado_id')->filter())->get()->keyBy('id');
 
-                DB::table('mensajes_formulario')->insert($rows->map(function ($r) use ($usados) {
+                $this->insertar($rows->map(function ($r) use ($usados) {
                     $u = $usados[$r->usado_id] ?? null;
                     $vehiculo = $u ? trim(implode(' ', array_filter([$u->marca ?? null, $u->modelo ?? null, $u->anio ?? null]))) : null;
 
@@ -106,6 +116,17 @@ return new class extends Migration
                     ];
                 })->all());
             });
+        }
+    }
+
+    /** Insert in batches small enough for SQLite's 999 bound-variable limit. */
+    private function insertar(array $filas): void
+    {
+        foreach (array_chunk(array_values($filas), 40) as $lote) {
+            // Same column set in every row so each batch is a single valid INSERT.
+            $columnas = array_unique(array_merge(...array_map('array_keys', $lote)));
+            $lote = array_map(fn ($f) => array_merge(array_fill_keys($columnas, null), $f), $lote);
+            DB::table('mensajes_formulario')->insert($lote);
         }
     }
 
